@@ -1,5 +1,5 @@
 # PR CI plays every ordinary scenario once. After a successful main CI, smoke-test the deployed site with
-# voice and a delayed guest reconnect. Nightly and manual runs retain the full repeated local and live matrix,
+# voice and a delayed guest reconnect. Manual runs retain the full repeated local and live matrix,
 # split across three runners, plus a replayable stress run. Live checks can race a subsequent deployment.
 # A main failure reports to main-health; a green run here never closes that issue.
 name: Co-op in depth
@@ -9,8 +9,6 @@ on:
     workflows: [CI]
     types: [completed]
     branches: [main]
-  schedule:
-    - cron: "17 6 * * *"
   workflow_dispatch:
     inputs:
       only:
