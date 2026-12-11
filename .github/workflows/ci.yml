@@ -793,7 +793,7 @@ jobs:
     # The link is commented on the PR. Removed when the PR closes (previews.yml). See tools/previews.sh.
     # It publishes as soon as the web build is done: the checks and browser tests run beside it and say whether
     # the change may merge; a preview is for trying it, not a promise.
-    if: ${{ !cancelled() && (needs.web.result == 'success' || (vars.CRABBRIDGE_PUBLISH_ENABLED == 'true' && needs.bridge-check.result == 'success')) && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main')) && !github.event.repository.private }}
+    if: ${{ vars.CRABSCAPE_PAUSE_PLAYABLE_PREVIEWS != 'true' && !cancelled() && (needs.web.result == 'success' || (vars.CRABBRIDGE_PUBLISH_ENABLED == 'true' && needs.bridge-check.result == 'success')) && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main')) && !github.event.repository.private }}
     needs: [web, bridge-check]
     runs-on: ubuntu-latest
     # Lock the entire store update -> snapshot -> deploy transaction, across all three writers.
@@ -910,7 +910,14 @@ jobs:
         run: tools/previews.sh publish-main
       - id: snap
         name: Assemble the site from the preview store
-        run: tools/previews.sh snapshot site
+        env:
+          PAUSE_PLAYABLE_PREVIEWS: ${{ vars.CRABSCAPE_PAUSE_PLAYABLE_PREVIEWS }}
+        run: |
+          if [ "$PAUSE_PLAYABLE_PREVIEWS" = true ]; then
+            tools/previews.sh snapshot site --production-only
+          else
+            tools/previews.sh snapshot site
+          fi
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
         if: steps.snap.outputs.deployed == 'true'
       - id: pages_artifact

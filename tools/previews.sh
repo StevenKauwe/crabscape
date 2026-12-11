@@ -6,7 +6,7 @@
 #   tools/previews.sh publish-main             # web/ -> store root (ci.yml)
 #   tools/previews.sh cleanup <folder>         # delete store/<folder>
 #   tools/previews.sh comment <pr> <folder>    # add or refresh the PR's link comment
-#   tools/previews.sh snapshot <dir>           # export the store for upload
+#   tools/previews.sh snapshot <dir> [--production-only]  # export without altering the store
 #
 # The store is the gh-pages branch: main's build at the root, previews in
 # pr-<n>/ and branches/<name>/, and the /builds/ list. It is always ONE
@@ -166,9 +166,31 @@ build: \`$(short "$PREVIEW_SHA")\`"
     # Writes deployed=true to $GITHUB_OUTPUT only when the store has a main
     # build at its root, so a deploy can never publish a site without one.
     OUT="$2"
+    mode="${3:-}"
+    case "$mode" in ""|--production-only) ;; *) echo "unknown snapshot mode: $mode" >&2; exit 2;; esac
     mkdir -p "$OUT"
+    if [ -n "$(ls -A "$OUT")" ]; then
+      echo "snapshot output must be empty: $OUT" >&2
+      exit 1
+    fi
     if git fetch --quiet origin "$STORE" --depth=1 2>/dev/null; then
-      git archive FETCH_HEAD | tar -x -C "$OUT"
+      if [ "$mode" = --production-only ]; then
+        # Keep the store and its preview builds intact. Omit only the preview
+        # routes and their index from the uploaded production artifact.
+        git archive FETCH_HEAD -- . ':!branches' ':!builds' ':!pr-*' | tar -x -C "$OUT"
+        if [ -f "$OUT/index.html" ]; then
+          mkdir -p "$OUT/builds"
+          printf '%s\n' '<!doctype html><meta charset="utf-8"><title>CrabScape builds</title><p>Playable previews are temporarily paused. <a href="../">Play the live game</a>.</p>' > "$OUT/builds/index.html"
+        fi
+        bytes="$(find "$OUT" -type f -exec wc -c {} + | awk '$2 != "total" { n += $1 } END { printf "%.0f", n }')"
+        echo "Production snapshot: $bytes bytes (excluding archive overhead)"
+        if [ "$bytes" -gt 950000000 ]; then
+          echo "Production snapshot exceeds the 950 MB deployment budget" >&2
+          exit 1
+        fi
+      else
+        git archive FETCH_HEAD | tar -x -C "$OUT"
+      fi
     fi
     if [ -f "$OUT/index.html" ]; then
       echo "deployed=true" >> "${GITHUB_OUTPUT:-/dev/null}"

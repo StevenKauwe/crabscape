@@ -61,6 +61,16 @@ Pages action requests cancellation of any active deployment). A killed runner, A
 a store write can require a later successful publication to expose that write. There is no durable reconciliation
 or claim of exactly-once publication. PR close/reopen ordering and privilege isolation remain follow-up work.
 
+## Temporarily pausing playable previews
+
+Repository Actions variable `CRABSCAPE_PAUSE_PLAYABLE_PREVIEWS=true` pauses PR and branch
+preview publication. Main still runs the same checks and deploys the live site, but its
+uploaded snapshot excludes preview routes and displays a pause notice at `/builds/`.
+Preview builds remain in the store; ordinary closed-PR cleanup still runs there. Clear the
+variable only after a full snapshot fits the Pages budget, then run the main workflow to
+republish the preview routes. The production-only upload fails before publication if
+its files exceed 950 MB.
+
 ## Standalone King DDD
 
 The standalone app and the in-game King worker share the canonical site-root

@@ -119,6 +119,20 @@ test "$(cat preview-snapshot/pr-9/pkg/commit.txt)" = "$C"
 test "$(cat preview-snapshot/pr-9/crabbridge/build-commit.txt)" = "$C"
 test "$(cat preview-snapshot/king-ddd/index.html)" = standalone
 test ! -e preview-snapshot/pr-9/king-ddd
+GAME_SELECTED=true BRIDGE_SELECTED=false GITHUB_SHA="$C" bash tools/previews.sh publish branches/demo/stable "$C"
+store_before="$(git ls-remote origin refs/heads/gh-pages)"
+bash tools/previews.sh snapshot production-snapshot --production-only
+test "$(cat production-snapshot/pkg/commit.txt)" = "$C"
+test "$(cat production-snapshot/crabbridge/build-commit.txt)" = "$B"
+test "$(cat production-snapshot/king-ddd/index.html)" = standalone
+test ! -e production-snapshot/pr-9
+test ! -e production-snapshot/branches
+grep -q 'temporarily paused' production-snapshot/builds/index.html
+test "$(git ls-remote origin refs/heads/gh-pages)" = "$store_before"
+bash tools/previews.sh snapshot restored-previews
+test -f restored-previews/pr-9/index.html
+test -f restored-previews/branches/demo/stable/index.html
+reject bash tools/previews.sh snapshot production-snapshot --production-only
 printf 'Local git-store component publication roundtrip passed\n'
 # Real CI jobs have independent checkouts. Sharing FETCH_HEAD/shallow.lock here
 # makes one fetch fail and falsely looks like an empty store, before lease retry.
