@@ -31,17 +31,29 @@ build "$A"
 reject compose false true "$A" # no game baseline
 compose true true "$A"
 printf preserved > site/CNAME
+mkdir -p site/king-ddd
+printf standalone > site/king-ddd/index.html
 mkdir -p site/pr-7; printf preview > site/pr-7/index.html
 build "$B"; compose false true "$B"
 test "$(cat site/pkg/commit.txt)" = "$A"
 test "$(cat site/crabbridge/build-commit.txt)" = "$B"
 test "$(cat site/CNAME)" = preserved
 test "$(cat site/pr-7/index.html)" = preview
+# A game build that omits an old add-on retires it without deleting previews or bridge.
+mkdir -p site/dragon; printf dragon > site/dragon/index.html
 build "$C"; printf unexpected-domain > artifacts/game/CNAME; compose true false "$C"
 test "$(cat site/CNAME)" = preserved
 rm artifacts/game/CNAME
+test ! -e site/dragon
+test "$(cat site/pr-7/index.html)" = preview
 test "$(cat site/pkg/commit.txt)" = "$C"
 test "$(cat site/crabbridge/build-commit.txt)" = "$B"
+test "$(cat site/king-ddd/index.html)" = standalone
+mkdir -p artifacts/game/king-ddd
+printf wrong > artifacts/game/king-ddd/index.html
+reject compose true false "$C"
+test "$(cat site/king-ddd/index.html)" = standalone
+rm -r artifacts/game/king-ddd
 build "$A"; reject compose false true "$A"
 build "$B"; reject compose true false "$B"
 # Validate all selected components before mutation.
@@ -57,6 +69,7 @@ GAME_SELECTED=false BRIDGE_SELECTED=true bash "$root/tools/compose-web.sh" site/
 test "$(cat site/pr-8/pkg/commit.txt)" = "$C"
 test "$(cat site/pr-8/crabbridge/build-commit.txt)" = "$C"
 test ! -e site/pr-8/pr-7
+test ! -e site/pr-8/king-ddd
 printf '%s\tfixture\n' "$C" > site/pr-8/build.txt
 build "$B"
 reject env GAME_SELECTED=true BRIDGE_SELECTED=false bash "$root/tools/compose-web.sh" site/pr-8 site preview "$B" "$B"
@@ -73,19 +86,53 @@ git init -q --bare "$tmp/origin.git"
 git remote add origin "$tmp/origin.git"
 mkdir tools
 cp "$root/tools/previews.sh" "$root/tools/compose-web.sh" tools/
+# A stand-in for the pinned bundle, without the asset fetch in this store test.
+# Build integrity is verified independently by tools/install-king-ddd.py.
+cat > tools/install-king-ddd.py <<'PYFIXTURE'
+from pathlib import Path
+import os
+import sys
+
+if os.environ.get("KING_DDD_FIXTURE_FAIL") == "1":
+    raise SystemExit("fixture bundle rejected")
+destination = Path(sys.argv[1]) / "king-ddd"
+destination.mkdir(exist_ok=True)
+(destination / "index.html").write_text("standalone")
+PYFIXTURE
 build "$A"
 GAME_SELECTED=true BRIDGE_SELECTED=true GITHUB_SHA="$A" bash tools/previews.sh publish-main
 build "$B"
 GAME_SELECTED=false BRIDGE_SELECTED=true GITHUB_SHA="$B" bash tools/previews.sh publish-main
 build "$C"
+reject env GAME_SELECTED=true BRIDGE_SELECTED=false GITHUB_SHA="$C" KING_DDD_FIXTURE_FAIL=1 bash tools/previews.sh publish-main
+bash tools/previews.sh snapshot rejected-snapshot
+test "$(cat rejected-snapshot/pkg/commit.txt)" = "$A"
+test "$(cat rejected-snapshot/king-ddd/index.html)" = standalone
 GAME_SELECTED=true BRIDGE_SELECTED=false GITHUB_SHA="$C" bash tools/previews.sh publish-main
 bash tools/previews.sh snapshot snapshot
 test "$(cat snapshot/pkg/commit.txt)" = "$C"
 test "$(cat snapshot/crabbridge/build-commit.txt)" = "$B"
+test "$(cat snapshot/king-ddd/index.html)" = standalone
 GAME_SELECTED=false BRIDGE_SELECTED=true GITHUB_SHA="$C" bash tools/previews.sh publish pr-9 "$C"
 bash tools/previews.sh snapshot preview-snapshot
 test "$(cat preview-snapshot/pr-9/pkg/commit.txt)" = "$C"
 test "$(cat preview-snapshot/pr-9/crabbridge/build-commit.txt)" = "$C"
+test "$(cat preview-snapshot/king-ddd/index.html)" = standalone
+test ! -e preview-snapshot/pr-9/king-ddd
+GAME_SELECTED=true BRIDGE_SELECTED=false GITHUB_SHA="$C" bash tools/previews.sh publish branches/demo/stable "$C"
+store_before="$(git ls-remote origin refs/heads/gh-pages)"
+bash tools/previews.sh snapshot production-snapshot --production-only
+test "$(cat production-snapshot/pkg/commit.txt)" = "$C"
+test "$(cat production-snapshot/crabbridge/build-commit.txt)" = "$B"
+test "$(cat production-snapshot/king-ddd/index.html)" = standalone
+test ! -e production-snapshot/pr-9
+test ! -e production-snapshot/branches
+grep -q 'temporarily paused' production-snapshot/builds/index.html
+test "$(git ls-remote origin refs/heads/gh-pages)" = "$store_before"
+bash tools/previews.sh snapshot restored-previews
+test -f restored-previews/pr-9/index.html
+test -f restored-previews/branches/demo/stable/index.html
+reject bash tools/previews.sh snapshot production-snapshot --production-only
 printf 'Local git-store component publication roundtrip passed\n'
 # Real CI jobs have independent checkouts. Sharing FETCH_HEAD/shallow.lock here
 # makes one fetch fail and falsely looks like an empty store, before lease retry.
@@ -126,4 +173,5 @@ grep -Eq 'stale info|cannot lock ref|\[rejected\]|\[remote rejected\]' "$tmp/gam
 bash tools/previews.sh snapshot concurrent-snapshot
 test "$(cat concurrent-snapshot/pkg/commit.txt)" = "$C"
 test "$(cat concurrent-snapshot/crabbridge/build-commit.txt)" = "$C"
+test "$(cat concurrent-snapshot/king-ddd/index.html)" = standalone
 printf 'Concurrent independent checkouts exercise lease retry and preserve both products\n'

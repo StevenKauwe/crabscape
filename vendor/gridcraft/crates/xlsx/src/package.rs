@@ -46,7 +46,8 @@ impl<'a> Package<'a> {
         let mut names = HashMap::new();
         for i in 0..zip.len() {
             if let Some(n) = zip.name_for_index(i) {
-                names.entry(normalize(n)).or_insert(i);
+                let name = n.map_err(|e| IoError::Zip(format!("entry {i}: {e}")))?;
+                names.entry(normalize(name.as_ref())).or_insert(i);
             }
         }
         Ok(Package { zip, names, total: 0 })
