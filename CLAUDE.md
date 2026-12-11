@@ -123,7 +123,7 @@ See [the performance workflow and measured examples](docs/engineering/rust-perfo
   portrait (`cargo webtest`), a co-op smoke (`cooptest --only join,guest-reload,cells-session`), the large-save
   phone memory budget and the ground-drawn check. Its playable preview publishes as soon as the web build is done.
   **Main** (and `gh workflow run ci.yml --ref <branch>`) also runs the slow, rarely-failing rest, marked "(main)":
-  every co-op scenario in four parts and Dragon, WebKit landscape and the Web Locks proof, King, HUD scale, the
+  every co-op scenario in four parts, WebKit landscape and the Web Locks proof, King, HUD scale, the
   fresh-save memory budget, frame strips and the sim's tests as WebAssembly. Those feed the "main is broken" issue
   but never hold up the deploy; on main the deploy waits only for the web build and the fast checks (fmt, clippy,
   tests, determinism scripts, art, WebKit portrait, the ground drawn), not co-op or the memory budget. On `main` it deploys `web/` to GitHub Pages (https://stevenkauwe.github.io/crabscape/),

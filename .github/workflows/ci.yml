@@ -6,7 +6,7 @@
 # - A pull request runs one fast check per area (fmt/clippy/tests, the web build, WebKit portrait, a co-op smoke, the
 #   large-save phone memory budget, the ground drawn, native = wasm scripts), and its preview publishes as soon as
 #   the web build is done, without waiting for any test.
-# - Main (and runs by hand) also run the slow, rarely-failing rest: every co-op scenario and Dragon, WebKit
+# - Main (and runs by hand) also run the slow, rarely-failing rest: every co-op scenario, WebKit
 #   landscape and its Web Locks proof, King, HUD scale, the fresh-save memory budget, frame strips and the sim's
 #   tests as WebAssembly. Those report to the "main is broken" issue (main-health) but never hold up the deploy, and
 #   neither do the co-op smoke or the memory budget: main deploys after the web build, the fast checks, WebKit
@@ -381,7 +381,6 @@ jobs:
           version=$(cat web/listen/speechworks-version.txt)
           wasm-tools validate --features=-relaxed-simd "web/listen/runtime/$version/speechworks_web_bg.wasm"
           wasm-tools validate --features=-relaxed-simd web/cellworker/cellworker_bg.wasm
-          wasm-tools validate --features=-relaxed-simd web/dragon/pkg/dragon_peer_bg.wasm
           wasm-tools validate --features=-relaxed-simd web/kingworker/kingworker_bg.wasm
       - name: Size report (information only)
         run: |
@@ -433,7 +432,6 @@ jobs:
           path: |
             target/art/webtest
             target/art/cooptest
-            target/art/dragon
             target/art/king
             target/art/hud_scale
             target/art/terrain_drawn
@@ -579,11 +577,6 @@ jobs:
         run: |
           chmod +x target/art/cooptest tools/introducer/target/release/introducer
           target/art/cooptest --repeat 1 --shard ${{ matrix.part }}/${{ strategy.job-total }} --logs target/webtest
-      - name: Dragon P2P mission co-op
-        if: matrix.part == 1
-        run: |
-          chmod +x target/art/dragon
-          DRAGON_LOGS=target/webtest/dragon target/art/dragon
       - name: Keep a failure's browser logs and screenshots
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -800,7 +793,7 @@ jobs:
     # The link is commented on the PR. Removed when the PR closes (previews.yml). See tools/previews.sh.
     # It publishes as soon as the web build is done: the checks and browser tests run beside it and say whether
     # the change may merge; a preview is for trying it, not a promise.
-    if: ${{ !cancelled() && (needs.web.result == 'success' || (vars.CRABBRIDGE_PUBLISH_ENABLED == 'true' && needs.bridge-check.result == 'success')) && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main')) && !github.event.repository.private }}
+    if: ${{ vars.CRABSCAPE_PAUSE_PLAYABLE_PREVIEWS != 'true' && !cancelled() && (needs.web.result == 'success' || (vars.CRABBRIDGE_PUBLISH_ENABLED == 'true' && needs.bridge-check.result == 'success')) && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main')) && !github.event.repository.private }}
     needs: [web, bridge-check]
     runs-on: ubuntu-latest
     # Lock the entire store update -> snapshot -> deploy transaction, across all three writers.
@@ -917,7 +910,14 @@ jobs:
         run: tools/previews.sh publish-main
       - id: snap
         name: Assemble the site from the preview store
-        run: tools/previews.sh snapshot site
+        env:
+          PAUSE_PLAYABLE_PREVIEWS: ${{ vars.CRABSCAPE_PAUSE_PLAYABLE_PREVIEWS }}
+        run: |
+          if [ "$PAUSE_PLAYABLE_PREVIEWS" = true ]; then
+            tools/previews.sh snapshot site --production-only
+          else
+            tools/previews.sh snapshot site
+          fi
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
         if: steps.snap.outputs.deployed == 'true'
       - id: pages_artifact

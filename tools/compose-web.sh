@@ -21,7 +21,7 @@ validate() {
 if [ "$GAME_SELECTED" = true ]; then
   validate "$game" pkg/commit.txt
   [ -s "$game/pkg/version.txt" ]
-  for reserved in crabbridge branches builds build.txt; do [ ! -e "$game/$reserved" ] || { echo "Game artifact contains reserved $reserved" >&2; exit 1; }; done
+  for reserved in crabbridge king-ddd branches builds build.txt; do [ ! -e "$game/$reserved" ] || { echo "Game artifact contains reserved $reserved" >&2; exit 1; }; done
   [ -z "$(find "$game" -maxdepth 1 -name 'pr-*' -print -quit)" ] || exit 1
 fi
 if [ "$BRIDGE_SELECTED" = true ]; then validate "$bridge" build-commit.txt; fi
@@ -35,14 +35,15 @@ elif [ "$mode" = preview ]; then
     ancestor "$previous" "$head" || { echo 'Refusing stale/divergent preview; remove old preview explicitly after a force-push' >&2; exit 1; }
   fi
 else exit 1; fi
-# Copy only the game's top-level entries, never root preview directories or bridge state.
+# Copy only the game's top-level entries, never other products or root preview directories.
+# King DDD is a single root-scoped standalone app and the native worker reads its model weights there.
 copy_game() {
   local from=$1 to=$2 item name
   mkdir -p "$to"
   for item in "$from"/* "$from"/.[!.]*; do
     [ -e "$item" ] || continue
     name=${item##*/}
-    case "$name" in CNAME|crabbridge|branches|builds|pr-*|build.txt) continue;; esac
+    case "$name" in CNAME|crabbridge|king-ddd|branches|builds|pr-*|build.txt) continue;; esac
     cp -R "$item" "$to/"
   done
 }
@@ -59,7 +60,7 @@ if [ "$GAME_SELECTED" = true ]; then
   mkdir -p "$dest"
   for item in "$dest"/* "$dest"/.[!.]*; do
     [ -e "$item" ] || continue
-    case "${item##*/}" in CNAME|crabbridge|branches|builds|pr-*|build.txt) continue;; esac
+    case "${item##*/}" in CNAME|crabbridge|king-ddd|branches|builds|pr-*|build.txt) continue;; esac
     rm -rf "$item"
   done
   copy_game "$game" "$dest"

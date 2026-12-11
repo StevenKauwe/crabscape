@@ -48,6 +48,7 @@ jobs:
       - name: Delete pr-${{ github.event.number }} from the store and refresh /builds/
         run: tools/previews.sh cleanup "pr-${{ github.event.number }}"
       - id: snap
+        if: vars.CRABSCAPE_PAUSE_PLAYABLE_PREVIEWS != 'true'
         name: Assemble the site from the store
         run: tools/previews.sh snapshot site
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
