@@ -13,7 +13,7 @@ default-run = "crabscape"
 # game and the simulation. The art tools are the other members: `--workspace` or `-p painter` to include them.
 # Speech runs in the separately versioned speechworks worker, installed by tools/build-web.sh.
 [workspace]
-members = ["crates/king-ddd", "crates/sim", "crates/painter", "crates/crabrig", "crates/dragon-peer", "tools/oil-atlas", "tools/oil-world", "tools/webtest", "tools/cooptest"]
+members = ["crates/king-ddd", "crates/sim", "crates/painter", "crates/crabrig", "tools/oil-atlas", "tools/oil-world", "tools/webtest", "tools/cooptest"]
 default-members = [".", "crates/sim"]
 # Third-party code kept here with a fix of ours (see [patch.crates-io] below); not linted or tested as our own.
 exclude = ["vendor"]

@@ -61,6 +61,36 @@ Pages action requests cancellation of any active deployment). A killed runner, A
 a store write can require a later successful publication to expose that write. There is no durable reconciliation
 or claim of exactly-once publication. PR close/reopen ordering and privilege isolation remain follow-up work.
 
+## Standalone King DDD
+
+The standalone app and the in-game King worker share the canonical site-root
+`/king-ddd/` model assets. A main game publication restores the pinned static
+bundle into the disposable store copy before the shared store is updated.
+Preview and bridge builds cannot supply or replace that directory, and
+previews do not get their own copies of the weights.
+
+The restored payload is exactly the `king-ddd/` tree from the last retained
+Pages snapshot that contained it: commit
+`e78b3ef738c40d0c8ed0b645ef79389a0dde2b81`, tree
+`fc0d346ee884711490cc14354d28a69e4640651e`. The release asset is
+`king-ddd-e78b3ef.tar.gz` under the tag `king-ddd-e78b3ef`. It contains only
+that previously published subtree, including its licence notices. It can be
+recreated from a checkout that still has the snapshot object:
+
+```sh
+git archive --format=tar e78b3ef738c40d0c8ed0b645ef79389a0dde2b81 king-ddd \
+  | gzip -n -6 > king-ddd-e78b3ef.tar.gz
+python3 tools/install-king-ddd.py /tmp/king-preview --archive ./king-ddd-e78b3ef.tar.gz
+python3 -m http.server --bind 127.0.0.1 --directory /tmp/king-preview 8790
+```
+
+Open `http://127.0.0.1:8790/king-ddd/`, not the preview game's root.
+The installer pins the archive size and SHA-256 and verifies the complete
+extracted file manifest. A new or restored store needs that exact release asset
+before its first main game publication; an already matching store needs no
+download. A missing or mismatched asset aborts that transaction rather than
+advancing the store with a missing app or mismatched model files.
+
 ## Protected publisher follow-up (not implemented)
 
 All three existing writers now share the transaction lock above. The live checks still do not assert the exact

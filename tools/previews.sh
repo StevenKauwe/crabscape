@@ -89,7 +89,7 @@ put_folder() { # site: copy web/ into $FOLDER with its build note
   fi
   rm -rf "${1:?}/$FOLDER"
   mkdir -p "$1/$FOLDER"
-  cp -r web/. "$1/$FOLDER/"
+  copy_legacy_game "$1/$FOLDER"
   printf '%s\t%s\t%s\n' "$SHA" "$(date -u +%Y-%m-%dT%H:%MZ)" "${PREVIEW_NOTE:-}" > "$1/$FOLDER/build.txt"
 }
 
@@ -98,6 +98,9 @@ put_root() { # site: replace the root build, keep the preview folders
   # The deploy checkout has full history. Check the actual immutable artifact, not the workflow's current ref.
   if [ -n "${GAME_SELECTED:-}" ]; then
     bash tools/compose-web.sh "$1" "$1" main "${GITHUB_SHA:?}" "$GITHUB_SHA"
+    # Install in the disposable store copy, so a missing or changed bundle never
+    # replaces a serving site. Keep the same-origin weights at the canonical root.
+    if [ "$GAME_SELECTED" = true ]; then python3 tools/install-king-ddd.py "$1"; fi
     return
   fi
   local candidate previous
@@ -111,7 +114,16 @@ put_root() { # site: replace the root build, keep the preview folders
     fi
   fi
   rm -rf "${1:?}/index.html" "$1/pkg" "$1/assets"
-  cp -r web/. "$1/"
+  copy_legacy_game "$1"
+}
+
+copy_legacy_game() {
+  local item
+  for item in web/* web/.[!.]*; do
+    [ -e "$item" ] || continue
+    [ "${item##*/}" != king-ddd ] || continue
+    cp -R "$item" "$1/"
+  done
 }
 
 drop_folder() { rm -rf "${1:?}/$FOLDER"; }
