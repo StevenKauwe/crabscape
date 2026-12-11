@@ -359,13 +359,14 @@ impl super::World {
             width: self.width,
             height: self.height,
         };
-        if !self.require_region_pages(bounds) {
+        // One crossing may need both newly visible pages and saved fragments
+        // of pages it leaves. Queue both before yielding to the storage reader.
+        let entering_ready = self.require_region_pages(bounds);
+        let (written, departing_ready) = self.require_departing_pages(self.region(), Some(bounds));
+        if !entering_ready || !departing_ready || self.sleeping.cache.waiting() {
             return false;
         }
-        if self.sleeping.cache.waiting() {
-            return false;
-        }
-        if !self.prepare_departing_pages(self.region(), Some(bounds)) {
+        if !self.reserve_departing_writes(written) {
             return false;
         }
         if self.preview_window(x, y).is_none()
@@ -451,8 +452,22 @@ impl super::World {
         if !self.sleeping.cache.enabled {
             return true;
         }
-        let side = super::TERRAIN_CHUNK_CELLS;
+        let (written, ready) = self.require_departing_pages(bounds, retained);
+        self.reserve_departing_writes(written) && ready
+    }
+
+    /// Discover stored fragments a remap will need, without reserving any
+    /// writes or evicting pages while the operation still waits for reads.
+    fn require_departing_pages(
+        &mut self,
+        bounds: super::region::CellRegion,
+        retained: Option<super::region::CellRegion>,
+    ) -> (BTreeSet<crate::page_cache::Coordinate>, bool) {
         let mut written = BTreeSet::new();
+        if retained == Some(bounds) {
+            return (written, true);
+        }
+        let side = super::TERRAIN_CHUNK_CELLS;
         let mut ready = true;
         for y in bounds.y.div_euclid(side)..=(bounds.y + bounds.height as i32 - 1).div_euclid(side)
         {
@@ -484,6 +499,12 @@ impl super::World {
                 }
             }
         }
+        (written, ready)
+    }
+    fn reserve_departing_writes(
+        &mut self,
+        written: BTreeSet<crate::page_cache::Coordinate>,
+    ) -> bool {
         let extra = written
             .iter()
             .filter(|key| !self.sleeping.cache.known.contains(key))
@@ -502,7 +523,7 @@ impl super::World {
                 self.sleeping.cache.loaded(key);
             }
         }
-        ready
+        true
     }
     pub(crate) fn passive_transaction(
         &mut self,
@@ -565,6 +586,65 @@ mod tests {
         }
         assert!(world.prepare_paged_follow(&level, 1930.0, 0.0, 0));
         assert_eq!(world.region(), next);
+    }
+    #[test]
+    fn solo_remap_requests_entering_and_clipped_departing_pages_together() {
+        let mut level = crate::Level::test_level();
+        level.max_x += 4.0;
+        let mut world = super::super::World::from_level(&level);
+        world.follow_player(&level, 160.0, 0.0);
+        let next = super::super::region::CellRegion {
+            x: 128,
+            ..world.region()
+        };
+        let departing = (0, 5);
+        let mut page = SleepingChunk::default();
+        // Outside the top of the active window in the same durable page.
+        let index = page.cells.len() - 1;
+        page.cells[index] = Some(super::super::SleepingCell {
+            cell: super::super::Cell::Sand,
+            flow: (0.25, -0.5),
+            suspended: 0,
+            grain: 9,
+            owner: 0,
+        });
+        let cut = SleepingCut {
+            key: departing,
+            page: Some(page),
+        };
+        let bytes = cut.encode().unwrap();
+        let mut resident = world.clone();
+        resident.restore_sleeping_cut(cut).unwrap();
+
+        // Simulate prior exploration with just one entering page still cold.
+        world.enable_paging();
+        assert!(!world.require_region_pages(next));
+        let mut entering = world.sleeping_page_requests(256);
+        let cold = entering.pop().unwrap().coordinate;
+        assert_ne!(cold, departing);
+        for ticket in entering {
+            assert!(world.accept_sleeping_page(ticket, None).unwrap());
+        }
+        let before = world.checkpoint();
+        assert!(!world.prepare_paged_follow(&level, 1930.0, 0.0, 0));
+        assert_eq!(world.checkpoint(), before);
+        assert!(!world.sleeping.cache.known.contains(&(0, 0)));
+
+        // One actual-sized batch should be enough, even when neither strip is warm.
+        let batch = world.sleeping_page_requests(12);
+        assert!(batch.iter().any(|ticket| ticket.coordinate == cold));
+        assert!(batch.iter().any(|ticket| ticket.coordinate == departing));
+        for ticket in batch {
+            let read = (ticket.coordinate == departing).then_some(bytes.as_slice());
+            assert!(world.accept_sleeping_page(ticket, read).unwrap());
+        }
+        assert!(world.prepare_paged_follow(&level, 1930.0, 0.0, 0));
+        assert!(resident.follow_player(&level, 1930.0, 0.0));
+        assert_eq!(world.region(), next);
+        assert!(
+            world.checkpoint() == resident.checkpoint(),
+            "the outside fragment and the remapped active terrain must both survive"
+        );
     }
     #[test]
     fn probing_unexplored_pages_does_not_queue_deletions_for_autosave() {
