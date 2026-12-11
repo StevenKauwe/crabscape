@@ -53,6 +53,7 @@ pub struct TerrainStore {
     leases: BTreeMap<RegionId, Lease>,
     next_epoch: u64,
     pending_moves: BTreeMap<RegionId, moving::TerrainMoveIn>,
+    save_window_budget: bool,
 }
 #[derive(Clone)]
 struct ReservedArrival {
@@ -79,6 +80,7 @@ impl TerrainStore {
             leases: BTreeMap::new(),
             next_epoch: 1,
             pending_moves: BTreeMap::new(),
+            save_window_budget: false,
         })
     }
     pub fn terrain(&self) -> &World {
@@ -119,8 +121,22 @@ impl TerrainStore {
         x: f32,
         y: f32,
     ) -> Result<(), StoreError> {
-        self.terrain.restore_default_window(level, x, y)?;
-        Ok(())
+        // Without the move's own budget, committing a leased region evicts
+        // the clean pages the move had just read, and the move then reads
+        // them again: an owner save that never happens (cells-solo-save).
+        if !self.save_window_budget {
+            self.save_window_budget = self.terrain.begin_save_window_move();
+        }
+        let result = self.terrain.restore_default_window(level, x, y);
+        if result != Err(RegionError::NeedsPages) {
+            self.finish_save_window_move();
+        }
+        result.map_err(Into::into)
+    }
+    fn finish_save_window_move(&mut self) {
+        if std::mem::take(&mut self.save_window_budget) {
+            self.terrain.finish_save_window_move();
+        }
     }
     pub fn revision(&self, id: RegionId, epoch: RegionEpoch) -> Option<u64> {
         self.leases
@@ -134,10 +150,11 @@ impl TerrainStore {
     pub fn active_regions(&self) -> usize {
         self.leases.len()
     }
-    pub fn into_world(self) -> Result<World, StoreError> {
+    pub fn into_world(mut self) -> Result<World, StoreError> {
         if !self.leases.is_empty() {
             return Err(StoreError::Overlap);
         }
+        self.finish_save_window_move();
         Ok(self.terrain)
     }
 
@@ -898,6 +915,124 @@ impl From<RegionError> for StoreError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn save_window_budget_survives_missing_pages_and_releases_only_its_own() {
+        let level = crate::Level::test_level();
+        let mut world = World::from_level(&level);
+        let original = world.region();
+        let side = TERRAIN_CHUNK_CELLS;
+        let fragment = (
+            original.x.div_euclid(side),
+            (original.y + original.height as i32 - 1).div_euclid(side),
+        );
+        assert!((fragment.1 + 1) * side > original.y + original.height as i32);
+        let mut page = SleepingChunk::default();
+        let end = page.cells.len() - 1;
+        page.cells[end] = Some(SleepingCell {
+            cell: Cell::Sand,
+            flow: (0.25, -0.5),
+            suspended: 0,
+            grain: 9,
+            owner: 0,
+        });
+        let archived = postcard::to_allocvec(&(fragment, Some(page))).unwrap();
+        let mut resident = world.clone();
+        resident
+            .restore_sleeping_cut(SleepingCut::decode(&archived).unwrap())
+            .unwrap();
+        resident
+            .restore_default_window(&level, 1930.0, 0.0)
+            .unwrap();
+        world.enable_paging();
+        let mut store = TerrainStore::new(world).unwrap();
+
+        assert_eq!(
+            store.prepare_save_window(&level, 1930.0, 0.0),
+            Err(StoreError::NeedsPages)
+        );
+        let mut done = false;
+        let mut retries = 0;
+        let mut read_fragment = false;
+        for _ in 0..32 {
+            assert_eq!(store.terrain.region(), original);
+            assert!(store.save_window_budget);
+            assert!(
+                !store.terrain.begin_save_window_move(),
+                "the existing budget stays open"
+            );
+            let reads = store.terrain.sleeping_page_requests(16);
+            assert!(!reads.is_empty());
+            for read in reads.into_iter().rev() {
+                let data = (read.coordinate == fragment).then_some(archived.as_slice());
+                read_fragment |= data.is_some();
+                assert!(store.terrain.accept_sleeping_page(read, data).unwrap());
+            }
+            match store.prepare_save_window(&level, 1930.0, 0.0) {
+                Ok(()) => {
+                    done = true;
+                    break;
+                }
+                Err(StoreError::NeedsPages) => retries += 1,
+                other => panic!("unexpected save-window result: {other:?}"),
+            }
+        }
+        assert!(
+            done,
+            "the destination must eventually load within a bounded budget"
+        );
+        assert_ne!(store.terrain.region(), original);
+        assert!(
+            retries >= 2 && read_fragment,
+            "exercise repeated incomplete saves and the clipped fragment"
+        );
+        assert!(
+            store.terrain.checkpoint() == resident.checkpoint(),
+            "cold, reordered replies must preserve the same terrain as a resident move"
+        );
+        assert!(!store.save_window_budget);
+        assert!(
+            store.terrain.begin_save_window_move(),
+            "success released the budget"
+        );
+        store.terrain.finish_save_window_move();
+
+        assert_eq!(
+            store.prepare_save_window(&level, 4100.0, 0.0),
+            Err(StoreError::NeedsPages)
+        );
+        assert!(store.save_window_budget);
+        assert_eq!(
+            store.prepare_save_window(&level, f32::NAN, 0.0),
+            Err(StoreError::InvalidRegion)
+        );
+        assert!(!store.save_window_budget);
+        assert!(
+            store.terrain.begin_save_window_move(),
+            "a failed move released the budget"
+        );
+        store.terrain.finish_save_window_move();
+
+        store.terrain.prepare_home_return();
+        assert_eq!(
+            store.prepare_save_window(&level, f32::NAN, 0.0),
+            Err(StoreError::InvalidRegion)
+        );
+        assert!(
+            !store.terrain.begin_save_window_move(),
+            "a save must not close an unrelated Home budget"
+        );
+        store.terrain.finish_save_window_move();
+        assert_eq!(
+            store.prepare_save_window(&level, 4100.0, 0.0),
+            Err(StoreError::NeedsPages)
+        );
+        assert!(
+            store.into_world().unwrap().begin_save_window_move(),
+            "handoff released the budget"
+        );
+    }
+
     #[test]
     fn save_window_is_stable_and_preserves_live_leases_and_snapshot_physics() {
         let level = crate::Level::test_level();
