@@ -2,7 +2,7 @@
 
 The sample workbook comes from Steven Kauwe's existing `king-ddd-arena` project. The native region uses
 CrabScape's existing articulated crab and painted body parts rather than the standalone arena's knights
-and battlefield. The standalone original remains separately available at `/king-ddd/`. CrabScape's
+and battlefield. The standalone Brushwork edition is available at `/king-ddd/`. CrabScape's
 all-rights-reserved policy applies to its original artwork and this sample.
 
 ## UI fonts
