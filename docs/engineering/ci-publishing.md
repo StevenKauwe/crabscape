@@ -92,8 +92,8 @@ To republish the current main pin after an interrupted deployment, use
 `gh workflow run ci.yml --ref main -f king_ddd_only=true`. This accepts no alternate URL or build.
 An ordinary manual run still checks all components.
 
-The [Brushwork release](https://github.com/StevenKauwe/crabscape/releases/tag/king-ddd-brushwork-20261212)
-supplies the 142 static files below `king-ddd/`. Its GridCraft engine, model weights, samples and licence
+The [Brushwork release](https://github.com/StevenKauwe/crabscape/releases/tag/king-ddd-brushwork-20261212-2)
+supplies the 143 static files below `king-ddd/`. Its GridCraft engine, model weights, samples and licence
 files match the previous release byte for byte. The standalone app uses a new module directory to
 avoid mixing cached JavaScript from the previous UI with the updated workbook. The public field journal
 reuses the game paintings. Projects are saved locally in the browser's IndexedDB.
@@ -107,14 +107,15 @@ python3 -m http.server --bind 127.0.0.1 --directory "$site" 8790
 ```
 
 Open [King DDD](http://127.0.0.1:8790/king-ddd/). The page's `king-ddd-release` meta tag identifies
-the release. Check the sample workbook, local model training, the battle and the field journal.
-For offline verification pass `--archive ./king-ddd-brushwork-20261212.tar.gz` to the installer.
+the release. Check the sample workbook, local model training, the champion’s Winning gear, Model performance and the field journal.
+For offline verification pass `--archive ./king-ddd-brushwork-20261212-2.tar.gz` to the installer.
 It checks both the compressed bytes and the complete file manifest before swapping directories.
 A missing or mismatched asset aborts the transaction.
 
-For rollback, restore just the release constants in the installer from commit `3a1061c9` through the normal pull request
-and main publishing workflow. Keep the [previous release](https://github.com/StevenKauwe/crabscape/releases/tag/king-ddd-e78b3ef)
-available. Its archive was built with `git archive --format=tar e78b3ef738c40d0c8ed0b645ef79389a0dde2b81 king-ddd | gzip -n -6`.
+For rollback, restore just the release constants in the installer from commit `eda59937` through the normal pull request
+and main publishing workflow. Keep the [first Brushwork release](https://github.com/StevenKauwe/crabscape/releases/tag/king-ddd-brushwork-20261212)
+available. The [original arena](https://github.com/StevenKauwe/crabscape/releases/tag/king-ddd-e78b3ef)
+is also retained under its previous tag.
 
 ## Protected publisher follow-up (not implemented)
 

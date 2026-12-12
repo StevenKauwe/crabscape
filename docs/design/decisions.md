@@ -5,6 +5,7 @@ date) instead of adding a contradicting one. "Owner" = StevenKauwe.
 
 | Date | Decision | By |
 |---|---|---|
+| 2026-12-12 | **Winning gear** (#769). Estimate the strongest inputs from local model and formula evaluations against eligible alternatives. Compare held-out predictions to simple baselines on a separate fit to keep the battle intact. | Owner (reports), Codex (method) |
 | 2026-12-12 | **Standalone King DDD releases** (#767). Verify and publish a changed standalone pin against the existing Pages game so an unrelated Rust build cannot hold up a static update. Keep the shared Pages lock and check the castle's model files. | Owner (separate deployment), Codex (checks) |
 | 2026-12-12 | **Brushwork at `/king-ddd/`** (#765). Keep one verified release at the existing address. The castle continues to load the same model files there. Workbook saves stay in the browser. | Owner |
 | 2026-11-16 | **Shared speech defaults to Moonshine Streaming Medium**: pin the tested Speechworks implementation, keep Small selectable through the model manifest, and validate its large-model cache artifacts during installation. Why: the same measured Rust engine now supports incremental dictation and complete utterances; the game keeps its existing utterance UI and voice attribution. | Owner (Medium goal), Codex (integration) |
