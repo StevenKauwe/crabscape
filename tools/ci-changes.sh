@@ -1,8 +1,20 @@
 #!/usr/bin/env bash
 # Event-to-range selection, separate from path classification for hermetic tests.
 set -euo pipefail
-all() { printf 'docs_only=false\ncode=true\nart=true\nintroducer=true\nbridge=true\n'; }
+classify() { printf '%s\n' "$1" | bash "$(dirname "$0")/changes.sh"; }
+all() { classify ''; }
 case "${EVENT_NAME:-}" in
+  workflow_dispatch)
+    if [ "${KING_DDD_ONLY:-}" = true ]; then
+      if [ "${GITHUB_REF:-}" != refs/heads/main ] || [ "${PREVIEW_ONLY:-}" = true ]; then
+        echo 'A standalone King DDD redeploy requires main and no preview.' >&2
+        exit 1
+      fi
+      classify tools/install-king-ddd.py
+    else
+      all
+    fi
+    exit ;;
   pull_request) before=HEAD^1; after=HEAD ;;
   push)
     before=${BEFORE_SHA:-}; after=${AFTER_SHA:-}
@@ -12,5 +24,6 @@ case "${EVENT_NAME:-}" in
   *) all; exit ;;
 esac
 if ! git cat-file -e "$before^{commit}" 2>/dev/null || ! git cat-file -e "$after^{commit}" 2>/dev/null; then all; exit; fi
-paths=$(git diff --name-only "$before" "$after") || { all; exit; }
-printf '%s\n' "$paths" | bash "$(dirname "$0")/changes.sh"
+# A move into a documentation path must still account for the source deletion.
+paths=$(git diff --no-renames --name-only "$before" "$after") || { all; exit; }
+classify "$paths"

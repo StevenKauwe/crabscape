@@ -28,6 +28,7 @@ build() {
 compose() { GAME_SELECTED=$1 BRIDGE_SELECTED=$2 bash "$root/tools/compose-web.sh" site site main "$3" "$3"; }
 reject() { if "$@"; then echo "Unexpected acceptance: $*" >&2; exit 1; fi; }
 build "$A"
+reject env GAME_SELECTED=false BRIDGE_SELECTED=false KING_DDD_SELECTED=true bash "$root/tools/compose-web.sh" site site main "$A" "$A"
 reject compose false true "$A" # no game baseline
 compose true true "$A"
 printf preserved > site/CNAME
@@ -65,6 +66,7 @@ reject compose false true "$C"; rm artifacts/bridge/private-link
 mv artifacts/bridge artifacts/hidden
 reject compose false true "$C"; mv artifacts/hidden artifacts/bridge
 # New preview gets exact current baseline only, not other preview folders.
+reject env GAME_SELECTED=false BRIDGE_SELECTED=false KING_DDD_SELECTED=true bash "$root/tools/compose-web.sh" site/pr-8 site preview "$C" "$C"
 GAME_SELECTED=false BRIDGE_SELECTED=true bash "$root/tools/compose-web.sh" site/pr-8 site preview "$C" "$C"
 test "$(cat site/pr-8/pkg/commit.txt)" = "$C"
 test "$(cat site/pr-8/crabbridge/build-commit.txt)" = "$C"
@@ -97,7 +99,7 @@ if os.environ.get("KING_DDD_FIXTURE_FAIL") == "1":
     raise SystemExit("fixture bundle rejected")
 destination = Path(sys.argv[1]) / "king-ddd"
 destination.mkdir(exist_ok=True)
-(destination / "index.html").write_text("standalone")
+(destination / "index.html").write_text(os.environ.get("FIXTURE_RELEASE", "standalone"))
 PYFIXTURE
 build "$A"
 GAME_SELECTED=true BRIDGE_SELECTED=true GITHUB_SHA="$A" bash tools/previews.sh publish-main
@@ -175,3 +177,30 @@ test "$(cat concurrent-snapshot/pkg/commit.txt)" = "$C"
 test "$(cat concurrent-snapshot/crabbridge/build-commit.txt)" = "$C"
 test "$(cat concurrent-snapshot/king-ddd/index.html)" = standalone
 printf 'Concurrent independent checkouts exercise lease retry and preserve both products\n'
+
+# The King-only path must work with neither build artifact and cannot move the game revision.
+git checkout -q --detach "$C"
+git commit --allow-empty -qm 'King release'
+E=$(git rev-parse HEAD)
+publish_king() {
+  env GAME_SELECTED=false BRIDGE_SELECTED=false KING_DDD_SELECTED=true GITHUB_SHA="$1" \
+    GAME_ARTIFACT_DIR=absent BRIDGE_ARTIFACT_DIR=absent FIXTURE_RELEASE=brushwork \
+    KING_DDD_FIXTURE_FAIL="${2:-0}" bash tools/previews.sh publish-main
+}
+store_before=$(git ls-remote origin refs/heads/gh-pages)
+reject publish_king "$E" 1
+test "$(git ls-remote origin refs/heads/gh-pages)" = "$store_before"
+publish_king "$E"
+bash tools/previews.sh snapshot king-snapshot
+test "$(cat king-snapshot/king-ddd/index.html)" = brushwork
+test "$(cat king-snapshot/builds/king-ddd-commit.txt)" = "$E"
+test "$(cat king-snapshot/pkg/commit.txt)" = "$C"
+diff -r -x king-ddd -x king-ddd-commit.txt concurrent-snapshot king-snapshot
+store_after=$(git ls-remote origin refs/heads/gh-pages)
+reject publish_king "$C"
+reject publish_king "$D"
+build "$C"
+reject env GAME_SELECTED=true BRIDGE_SELECTED=false GITHUB_SHA="$C" bash tools/previews.sh publish-main
+test "$(git ls-remote origin refs/heads/gh-pages)" = "$store_after"
+publish_king "$E"
+printf 'King-only publication, sibling preservation, repeat publish and stale writer rejection passed\n'

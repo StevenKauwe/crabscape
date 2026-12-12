@@ -100,7 +100,11 @@ put_root() { # site: replace the root build, keep the preview folders
     bash tools/compose-web.sh "$1" "$1" main "${GITHUB_SHA:?}" "$GITHUB_SHA"
     # Install in the disposable store copy, so a missing or changed bundle never
     # replaces a serving site. Keep the same-origin weights at the canonical root.
-    if [ "$GAME_SELECTED" = true ]; then python3 tools/install-king-ddd.py "$1"; fi
+    if [ "$GAME_SELECTED" = true ] || [ "${KING_DDD_SELECTED:-false}" = true ]; then
+      python3 tools/install-king-ddd.py "$1"
+      mkdir -p "$1/builds"
+      printf '%s\n' "$GITHUB_SHA" > "$1/builds/king-ddd-commit.txt"
+    fi
     return
   fi
   local candidate previous

@@ -6,7 +6,15 @@ dest=$1 store=$2 mode=$3 sha=$4 head=$5
 [ ! -L "$dest" ] && [ ! -L "$store" ] || exit 1
 [ -z "$(find "$store" -type l -print -quit)" ] || { echo 'Store contains symlinks' >&2; exit 1; }
 : "${GAME_SELECTED:?}" "${BRIDGE_SELECTED:?}"
-case "$GAME_SELECTED:$BRIDGE_SELECTED" in true:true|true:false|false:true) ;; *) echo 'No valid selected components' >&2; exit 1;; esac
+KING_DDD_SELECTED=${KING_DDD_SELECTED:-false}
+case "$KING_DDD_SELECTED:$mode" in
+  true:main|false:main|false:preview) ;;
+  *) echo 'Standalone King DDD can only publish at the main root' >&2; exit 1 ;;
+esac
+case "$GAME_SELECTED:$BRIDGE_SELECTED:$KING_DDD_SELECTED" in
+  true:true:*|true:false:*|false:true:*|false:false:true) ;;
+  *) echo 'No valid selected components' >&2; exit 1 ;;
+esac
 [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || exit 1
 [[ "$head" =~ ^[0-9a-f]{40}$ ]] || exit 1
 game=${GAME_ARTIFACT_DIR:-artifacts/game}
@@ -27,6 +35,20 @@ fi
 if [ "$BRIDGE_SELECTED" = true ]; then validate "$bridge" build-commit.txt; fi
 ancestor() { git merge-base --is-ancestor "$1" "$2"; }
 if [ "$mode" = main ]; then
+  # A standalone publication keeps pkg/commit.txt (the actual game revision) unchanged.
+  # Compare BOTH kinds of writer to the last standalone publication, including lease retries.
+  if [ "$GAME_SELECTED" = true ] || [ "$KING_DDD_SELECTED" = true ]; then
+    marker="$dest/builds/king-ddd-commit.txt"
+    if [ -f "$marker" ]; then
+      previous=$(cat "$marker")
+      [[ "$previous" =~ ^[0-9a-f]{40}$ ]] && ancestor "$previous" "$sha" || { echo 'Refusing stale/divergent King DDD publication' >&2; exit 1; }
+    fi
+    if [ "$GAME_SELECTED" = false ]; then
+      [ -s "$dest/index.html" ] && [ -s "$dest/pkg/version.txt" ] && [ -s "$dest/pkg/commit.txt" ] || { echo 'No published game baseline' >&2; exit 1; }
+      previous=$(cat "$dest/pkg/commit.txt")
+      [[ "$previous" =~ ^[0-9a-f]{40}$ ]] && ancestor "$previous" "$sha" || { echo 'Refusing King DDD update older than the game' >&2; exit 1; }
+    fi
+  fi
   if [ "$GAME_SELECTED" = true ] && [ -f "$dest/pkg/commit.txt" ]; then ancestor "$(cat "$dest/pkg/commit.txt")" "$sha" || { echo 'Refusing stale/divergent game artifact' >&2; exit 1; }; fi
   if [ "$BRIDGE_SELECTED" = true ] && [ -f "$dest/crabbridge/build-commit.txt" ]; then ancestor "$(cat "$dest/crabbridge/build-commit.txt")" "$sha" || { echo 'Refusing stale/divergent bridge artifact' >&2; exit 1; }; fi
 elif [ "$mode" = preview ]; then

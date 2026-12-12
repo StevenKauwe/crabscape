@@ -74,10 +74,23 @@ its files exceed 950 MB.
 ## Standalone King DDD
 
 The standalone app and the in-game King worker share the canonical site-root
-`/king-ddd/` model assets. A main game publication restores the pinned static
-bundle into the disposable store copy before the shared store is updated.
-Preview and bridge builds cannot supply or replace that directory, and
-previews do not get their own copies of the weights.
+`/king-ddd/` model assets. To publish a standalone update, create the versioned release and
+change the constants in `tools/install-king-ddd.py` on a pull request. Documentation may accompany it.
+The required check downloads the archive, verifies the complete tree, and checks the eight weight
+parts read by the castle worker. The standalone path skips the game build, Rust checks, bridge and
+browser suites. Changes to the castle, workers, native assets or shared workflows still run their
+usual checks. Mixed updates have to pass the checks for every selected component.
+
+On main, the existing Pages job uses the same lock and lease to install the verified release into
+a fresh copy of the published site. It requires an existing game root and preserves the game files,
+`pkg/commit.txt`, bridge and previews. The store records `builds/king-ddd-commit.txt` separately so
+a stale standalone or game publish cannot undo a more recent King DDD release. Full game builds
+also install the pinned bundle. A bridge build or preview cannot replace the standalone directory.
+Pages still uploads a complete site snapshot.
+
+To republish the current main pin after an interrupted deployment, use
+`gh workflow run ci.yml --ref main -f king_ddd_only=true`. This accepts no alternate URL or build.
+An ordinary manual run still checks all components.
 
 The [Brushwork release](https://github.com/StevenKauwe/crabscape/releases/tag/king-ddd-brushwork-20261212)
 supplies the 142 static files below `king-ddd/`. Its GridCraft engine, model weights, samples and licence
@@ -99,7 +112,7 @@ For offline verification pass `--archive ./king-ddd-brushwork-20261212.tar.gz` t
 It checks both the compressed bytes and the complete file manifest before swapping directories.
 A missing or mismatched asset aborts the transaction.
 
-For rollback, restore the installer pin from commit `3a1061c9` through the normal pull request
+For rollback, restore just the release constants in the installer from commit `3a1061c9` through the normal pull request
 and main publishing workflow. Keep the [previous release](https://github.com/StevenKauwe/crabscape/releases/tag/king-ddd-e78b3ef)
 available. Its archive was built with `git archive --format=tar e78b3ef738c40d0c8ed0b645ef79389a0dde2b81 king-ddd | gzip -n -6`.
 

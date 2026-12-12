@@ -33,10 +33,31 @@ env:
   RUSTFLAGS: ""
 
 jobs:
+  game-built:
+    name: Check for a game build
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      built: ${{ steps.web.outputs.built }}
+    steps:
+      # A successful standalone release has no CrabScape web artifact to play.
+      - id: web
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          built=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/artifacts?per_page=100" \
+            | jq --arg expected "crabscape-web-$SHA" 'any(.artifacts[]; .name == $expected)')
+          echo "built=$built" >> "$GITHUB_OUTPUT"
+
   coop:
     name: co-op promises in depth, part ${{ matrix.part }}
     # After a deploy: only when main's CI passed (so the build was deployed).
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    needs: game-built
+    if: ${{ !cancelled() && (github.event_name != 'workflow_run' || needs.game-built.outputs.built == 'true') }}
     strategy:
       fail-fast: false
       matrix:

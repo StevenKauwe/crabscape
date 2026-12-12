@@ -32,6 +32,14 @@ def file_sha256(path):
 def matches_release(root):
     if not root.is_dir() or root.is_symlink():
         return False
+    # The castle's Rust worker fetches these eight parts from the standalone site.
+    if not (root / "index.html").is_file() or not (root / "index.html").stat().st_size:
+        return False
+    for kind in ("classifier", "regressor"):
+        for i in range(4):
+            part = root / "vendor/engine/weights" / f"{kind}-v2-half.{i:02}.bin"
+            if not part.is_file() or not 0 < part.stat().st_size <= 16 * 1024 * 1024:
+                return False
     h = hashlib.sha256()
     count = size = 0
     for path in sorted(root.rglob("*")):
