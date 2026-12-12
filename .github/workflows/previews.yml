@@ -45,10 +45,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+      # A standalone King DDD PR never creates a game preview. Avoid a second site upload.
+      - name: Check for an existing preview
+        id: folder
+        env:
+          FOLDER: pr-${{ github.event.number }}
+        run: |
+          if git cat-file -e "origin/gh-pages:$FOLDER" 2>/dev/null; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Delete pr-${{ github.event.number }} from the store and refresh /builds/
+        if: steps.folder.outputs.present == 'true'
         run: tools/previews.sh cleanup "pr-${{ github.event.number }}"
       - id: snap
-        if: vars.CRABSCAPE_PAUSE_PLAYABLE_PREVIEWS != 'true'
+        if: steps.folder.outputs.present == 'true' && vars.CRABSCAPE_PAUSE_PLAYABLE_PREVIEWS != 'true'
         name: Assemble the site from the store
         run: tools/previews.sh snapshot site
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0

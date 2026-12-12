@@ -21,6 +21,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      king_ddd_only:
+        description: "Redeploy the pinned standalone King DDD release on main only"
+        type: boolean
+        default: false
       preview_only:
         description: "Only build the web game and publish its preview (no checks): for trying a branch on a phone fast"
         type: boolean
@@ -55,6 +59,7 @@ jobs:
       art: ${{ steps.flags.outputs.art }}
       introducer: ${{ steps.flags.outputs.introducer }}
       bridge: ${{ steps.flags.outputs.bridge }}
+      king_ddd: ${{ steps.flags.outputs.king_ddd }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -66,6 +71,8 @@ jobs:
         name: Which checks this change needs
         env:
           EVENT_NAME: ${{ github.event_name }}
+          KING_DDD_ONLY: ${{ inputs.king_ddd_only }}
+          PREVIEW_ONLY: ${{ inputs.preview_only }}
           BEFORE_SHA: ${{ github.event.before }}
           AFTER_SHA: ${{ github.sha }}
         run: bash tools/ci-changes.sh | tee -a "$GITHUB_OUTPUT"
@@ -203,7 +210,7 @@ jobs:
           retention-days: 14
 
   check:
-    # Preserve the branch-protected name and gate BOTH independent products.
+    # Preserve the branch-protected name and gate every selected component.
     name: fmt, clippy (native + wasm32), tests
     needs: [changes, game-check, bridge-check]
     if: ${{ !inputs.preview_only && always() }}
@@ -220,6 +227,9 @@ jobs:
           GAME: ${{ needs.game-check.result }}
           BRIDGE_RESULT: ${{ needs.bridge-check.result }}
         run: bash tools/check-component-gate.sh
+      - name: Verify the King DDD archive, complete tree and shared model files
+        if: needs.changes.outputs.king_ddd == 'true'
+        run: python3 tools/install-king-ddd.py "$RUNNER_TEMP/king-release"
 
 
   slow-sim:
@@ -871,8 +881,9 @@ jobs:
     # Waits only for the web build and the fast checks (owner's call: a fix verified on a phone sat behind the memory
     # budget and flaky co-op jobs): fmt/clippy/tests, native = wasm scripts, art, WebKit portrait and the ground drawn.
     # Everything else on main (co-op, memory budgets, King...) reports to main-health but never holds up the deploy.
-    if: ${{ !inputs.preview_only && !cancelled() && needs.check.result == 'success' && (needs.determinism.result == 'success' || needs.determinism.result == 'skipped') && (needs.art.result == 'success' || needs.art.result == 'skipped') && (needs.webkit.result == 'success' || needs.webkit.result == 'skipped') && (needs.terrain-drawn.result == 'success' || needs.terrain-drawn.result == 'skipped') && (needs.web.result == 'success' || (vars.CRABBRIDGE_PUBLISH_ENABLED == 'true' && needs.bridge-check.result == 'success')) && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && !github.event.repository.private }}
-    needs: [check, determinism, art, web, webkit, terrain-drawn, bridge-check]
+    # A standalone pin can publish without a web artifact only when no game build was selected.
+    if: ${{ !inputs.preview_only && !cancelled() && needs.check.result == 'success' && (needs.determinism.result == 'success' || needs.determinism.result == 'skipped') && (needs.art.result == 'success' || needs.art.result == 'skipped') && (needs.webkit.result == 'success' || needs.webkit.result == 'skipped') && (needs.terrain-drawn.result == 'success' || needs.terrain-drawn.result == 'skipped') && (needs.web.result == 'success' || (needs.web.result == 'skipped' && needs.changes.outputs.code == 'false' && needs.changes.outputs.introducer == 'false' && (needs.changes.outputs.king_ddd == 'true' || (vars.CRABBRIDGE_PUBLISH_ENABLED == 'true' && needs.bridge-check.result == 'success')))) && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && !github.event.repository.private }}
+    needs: [changes, check, determinism, art, web, webkit, terrain-drawn, bridge-check]
     runs-on: ubuntu-latest
     permissions:
       contents: write # push the main build to the gh-pages store
@@ -888,6 +899,7 @@ jobs:
       queue: max
     env:
       GAME_SELECTED: ${{ needs.web.result == 'success' }}
+      KING_DDD_SELECTED: ${{ needs.changes.outputs.king_ddd == 'true' }}
       BRIDGE_SELECTED: ${{ vars.CRABBRIDGE_PUBLISH_ENABLED == 'true' && needs.bridge-check.result == 'success' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -904,7 +916,7 @@ jobs:
         with:
           name: crabbridge-web-${{ github.sha }}
           path: artifacts/bridge
-      - name: Publish the main build to the preview store (gh-pages root)
+      - name: Publish the selected components to the preview store (gh-pages root)
         # The store is the source of truth: main at the root, previews in folders. Only a build that passed every
         # check gets here.
         run: tools/previews.sh publish-main
@@ -985,4 +997,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           NEEDS: ${{ toJSON(needs) }}
+          # A standalone release cannot clear a previous game failure.
+          ONLY_FAILURES: ${{ needs.changes.outputs.code != 'true' && '1' || '' }}
           COMMIT_TITLE: ${{ github.event.head_commit.message }}
