@@ -384,6 +384,7 @@ impl Sim {
         }
         self.enable_underwater_cells();
         self.level.cells = Some(terrain);
+        crate::economy::place::anchor_nodes(&self.level, &mut self.placed_nodes);
         self.tick = tick;
         true
     }
@@ -400,6 +401,7 @@ impl Sim {
             cells.seed_shellwash_site();
             cells.seed_shallow_shortcut();
         }
+        crate::economy::place::anchor_nodes(&self.level, &mut self.placed_nodes);
         self.salvage = Some(crate::salvage::Shellwash::default());
         self.canyon = Some(crate::canyon_drift::run::CanyonRun::new(0));
         // A larger individual reads clearly against the player crab; keep

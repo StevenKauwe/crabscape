@@ -63,6 +63,8 @@ struct Fresh(usize);
 #[derive(Component)]
 struct Spent(usize);
 
+type NodeLook = Or<(With<Fresh>, With<Spent>)>;
+
 /// The nodes whose looks exist now: node index -> its two look entities.
 #[derive(Resource, Default)]
 struct Built(HashMap<usize, [Entity; 2]>);
@@ -361,6 +363,7 @@ fn stream(
     sim: Res<Sim>,
     tex: Option<Res<MemoryTexture>>,
     mut built: ResMut<Built>,
+    mut node_transforms: Query<&mut Transform, NodeLook>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut remembered: ResMut<Assets<MemoryMaterial>>,
     mut palette: Local<HashMap<[u8; 4], Handle<MemoryMaterial>>>,
@@ -373,13 +376,24 @@ fn stream(
     };
     let nodes = sim.placed_nodes();
     built.0.retain(|&i, looks| {
-        let keep = nodes.get(i).is_some_and(|n| n.pos.distance(at) <= FAR);
-        if !keep {
-            for e in looks.iter() {
-                commands.entity(*e).despawn();
+        if let Some(node) = nodes.get(i).filter(|n| n.pos.distance(at) <= FAR) {
+            // Joining a session can install the host's anchors while these
+            // meshes already exist. Move the art to the same foot gathering uses.
+            let foot = (node.pos - Vec2::Y * SIT).extend(Z);
+            for entity in looks.iter() {
+                if let Ok(mut transform) = node_transforms.get_mut(*entity)
+                    && transform.translation != foot
+                {
+                    transform.translation = foot;
+                }
             }
+            true
+        } else {
+            for entity in looks.iter() {
+                commands.entity(*entity).despawn();
+            }
+            false
         }
-        keep
     });
     let mut paint = |colour: Color| {
         palette
