@@ -421,6 +421,16 @@ mod tests {
         assert!(sim.restore_cellular_terrain(unsupported, 0));
         assert_eq!(sim.placed_nodes()[i], authored[i]);
         assert_eq!(sim.shared.nodes, states);
+
+        // A late join sees only the active window, not the archived shelf.
+        // The host's position must survive both a full and cropped checkpoint.
+        sleeping.shared.nodes[i] = states[i];
+        sleeping.add_crab(crate::world::PlayerId(0), crate::level::SPAWN);
+        let offered = sleeping.join_checkpoint().unwrap();
+        let guest = crate::Sim::from_session_checkpoint(&offered).unwrap();
+        assert_eq!(guest.placed_nodes(), sleeping.placed_nodes());
+        assert_eq!(guest.shared.nodes, sleeping.shared.nodes);
+        assert_eq!(guest.join_checkpoint().unwrap(), offered);
     }
 
     #[test]
