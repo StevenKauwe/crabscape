@@ -11,13 +11,13 @@ import tempfile
 from urllib.request import urlopen
 
 
-RELEASE = "king-ddd-brushwork-20261212-chancery"
+RELEASE = "king-ddd-brushwork-20261214-elector"
 ARCHIVE_URL = f"https://github.com/StevenKauwe/crabscape/releases/download/{RELEASE}/{RELEASE}.tar.gz"
-ARCHIVE_SIZE = 129069112
-ARCHIVE_SHA256 = "ef8729dfe0698087d80f6c1c74ee295e14187285691e5a7d43550a244d63c1a3"
-TREE_SHA256 = "eb3154aa21405d19a6b45ba1258e353b8a522cf0066e82841ee010c107f99ca5"
-FILE_COUNT = 153
-TREE_SIZE = 152166506
+ARCHIVE_SIZE = 132354062
+ARCHIVE_SHA256 = "a593409b9d69edc5d861a1c7215bc318da8941bded337b6427d1f435be69c85a"
+TREE_SHA256 = "417286f9cc7ef5778f725031f774bad1f1584f4334fe2413f52cf7697ddb6b26"
+FILE_COUNT = 180
+TREE_SIZE = 155465236
 ROOT = "king-ddd"
 
 
