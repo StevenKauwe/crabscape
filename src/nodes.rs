@@ -63,6 +63,8 @@ struct Fresh(usize);
 #[derive(Component)]
 struct Spent(usize);
 
+type NodeLook = Or<(With<Fresh>, With<Spent>)>;
+
 /// The nodes whose looks exist now: node index -> its two look entities.
 #[derive(Resource, Default)]
 struct Built(HashMap<usize, [Entity; 2]>);
@@ -361,7 +363,7 @@ fn stream(
     sim: Res<Sim>,
     tex: Option<Res<MemoryTexture>>,
     mut built: ResMut<Built>,
-    mut node_transforms: Query<&mut Transform, Or<(With<Fresh>, With<Spent>)>>,
+    mut node_transforms: Query<&mut Transform, NodeLook>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut remembered: ResMut<Assets<MemoryMaterial>>,
     mut palette: Local<HashMap<[u8; 4], Handle<MemoryMaterial>>>,
