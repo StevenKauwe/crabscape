@@ -38,6 +38,8 @@ pub struct PlacedNode {
     pub kind: NodeKind,
     /// Where it stands (on the floor).
     pub pos: Vec2,
+    /// Original authored center, retained across terrain loads.
+    pub(crate) authored_pos: Vec2,
 }
 
 /// An authored spot: an `x` on the map and a height above the floor.
@@ -419,12 +421,27 @@ pub fn nodes(level: &Level) -> Vec<PlacedNode> {
         .iter()
         .filter(|s| s.x >= level.min_x && s.x <= level.max_x)
         .filter_map(|s| {
+            let pos = place_of(level, &marks, &bodies, s)?;
             Some(PlacedNode {
                 kind: s.kind,
-                pos: place_of(level, &marks, &bodies, s)?,
+                pos,
+                authored_pos: pos,
             })
         })
         .collect()
+}
+
+/// Re-anchor existing slots, never rebuild the index-keyed resource state.
+pub(crate) fn anchor_nodes(level: &Level, nodes: &mut [PlacedNode]) {
+    for node in nodes {
+        let original = node.authored_pos;
+        node.pos = original;
+        if let Some(cells) = &level.cells
+            && let Some(foot) = cells.resource_support(level, original.x, original.y - SIT)
+        {
+            node.pos.y = foot + SIT;
+        }
+    }
 }
 
 /// The depth band (0 shallows to 4 deep) a point lies in.
