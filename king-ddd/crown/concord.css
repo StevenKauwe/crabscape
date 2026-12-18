@@ -1,0 +1,176 @@
+/* The two readings on the Armory shelf: gold for permanent gear and steel
+   for the share of measured choice influence on the selected goal. */
+#inventory .gearControl:not(.emptyGoal){display:grid;grid-template-columns:minmax(0,1fr) auto;height:auto;gap:6px}
+.gearControl .readGear{grid-column:1/-1;display:flex;justify-content:space-between;padding:0 3px;font:540 11.5px/1.3 var(--ui);color:#a7dcd8}
+.kitScope{color:#e7be80}
+#inventory:has(.gearControl){gap:clamp(6px,1.1vh,11px)}
+#rows .inputArt,#inspect .inputArt,.rankLine .inputArt{overflow:visible}
+.inputArt[data-tier=major],.inputArt[data-tier=relic]{isolation:isolate}
+.inputArt[data-tier=major]:before,.inputArt[data-tier=relic]:before{content:'';position:absolute;inset:-3px;border:1px solid #906c3e7a;pointer-events:none}
+.kitNumber{position:absolute;right:-5px;bottom:-3px;display:grid;place-items:center;z-index:1;min-width:16px;height:16px;background:#321713;color:#ffe1a2;font:680 11px/1 var(--ui);border:1px solid #d3a263;box-shadow:0 1px 4px #0a0807;border-radius:50%;padding:1px}
+.item .inputArt{width:clamp(34px,4.5vh,42px)}
+.item:hover .inputArt img.stillLife{transform:none}
+.contextSign{display:grid;position:relative;place-items:center;flex:none;aspect-ratio:1;background:radial-gradient(closest-side,#4a797344,transparent);color:#bce1dd}
+.contextSign .chancerySeal{width:96%;height:96%;filter:none;opacity:1}
+.nameRow .contextSign{width:55px}
+.rankLine .contextSign{width:36px}
+.planColumn.contextSign{width:30px}
+.planColumn.contextSign img{opacity:.28}
+#rows .item[data-usage=observed]{background-image:linear-gradient(105deg,#1f40412e,#172c2d4a);border-color:#5873717a}
+#rows .item[data-usage=observed].chosen{background:linear-gradient(105deg,#183736,#263331);border-color:#87bbb3}
+#rows .item[data-usage=observed] .slotRank,#rows .item[data-usage=observed] .useWord,.rankLine:has([data-usage=observed]) small{color:#b7dfd9}
+#rows .rowname .inputBrief{display:flex;align-items:center;gap:5px;font-size:12px}
+.inputBrief .useWord{color:#efce9a;flex:none}
+.inputBrief .limits{overflow:hidden;text-overflow:ellipsis}
+.inputBrief .limits::before{content:'·';margin-right:5px;color:#b6997a}
+#rows .slotSide{min-width:43px;gap:3px}
+#rows .slotRank{font-size:11.5px}
+#rows .slotRank.earned{font-size:14px;color:#b0ece3;letter-spacing:.01em}
+#rows .slotRank.earned:after{content:'';display:block;height:2px;background:linear-gradient(90deg,#a8d9d0 var(--share),#58716c5e var(--share));margin-top:3px;width:38px}
+.gearUse{border:1px solid #644932;padding:12px;background:#130e0f}
+.useOptions{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.useOptions button{display:flex;align-items:center;justify-content:center;gap:6px;font:600 14px var(--ui);color:var(--dim);border:1px solid #654635;background:var(--iron);height:41px;cursor:pointer}
+.useOptions button[aria-pressed=true]{border-color:#daa467;color:#ffdc98;background:#45301d}
+.useOptions button[data-use=observed][aria-pressed=true]{border-color:#9ed3c9;color:#b5ece6;background:#172f2c}
+.gearUse p{margin:9px 0 0;font:450 13px/1.4 var(--ui);color:#cdbdb0}
+.rankLine,.rankColumns{display:grid;grid-template-columns:40px minmax(0,1fr) 53px 59px;gap:10px;align-items:center}
+.rankColumns{color:var(--dim);font:550 12px var(--ui);padding-bottom:7px;text-align:right}
+.rankColumns span:first-child{grid-column:1/3;text-align:left}
+.goalNumber{font:590 15px var(--ui);color:#abe4de;text-align:right}
+.rankLine .lossNumber{font-size:13px}
+.influenceModal .rankLead{font-size:12.5px}
+@media(max-width:800px){
+ #inventory:has(.gearControl){gap:6px}
+ #inventory .item{gap:11px}
+ .rankLine,.rankColumns{grid-template-columns:36px minmax(0,1fr) 46px 54px;gap:7px}
+}
+@media(max-width:360px){
+ #inventory:has(.gearControl){gap:4px}
+ #inventory .item{padding-inline:5px 3px}
+ #rows .rowname .inputBrief{font-size:11px;gap:3px}
+ .rankLine,.rankColumns{grid-template-columns:32px minmax(0,1fr) 39px 47px;gap:5px}
+ .rankLine .slotArt,.rankLine .contextSign{width:30px}
+ .rankLine small{font-size:11.5px}
+ .rankLine .lossNumber,.rankColumns{font-size:12px}
+ .goalNumber{font-size:13px}
+ .gearControl .readGear{font-size:11px}
+}
+/* A field test first, the instrument below. */
+.gm.modelResults{--sea:#b9f2e2;--paper:#dfc08c;width:min(855px,100%)}
+.modelResults .gm-body{padding-block:15px}
+.modelResults .assayPage{margin-top:13px}
+.modelResults .measureReadout{padding:16px 22px 20px 15px}
+.modelResults .fitPair{grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);background:linear-gradient(110deg,#0a1010af,#12090a4d)}
+.modelResults .splitLine{padding:0;gap:5px 10px;align-items:center}
+.modelResults .splitLine b{font:600 18px/1.25 var(--ui);color:#ffedcd}
+.modelResults .splitLine span{font:500 13px/1.4 var(--ui);color:#e3cdbc}
+.modelResults .unitLabel{color:#d8c5b0;font-size:13px}
+.modelResults .testScore strong{font-size:38px}
+.modelResults .baseScore strong{font-size:29px}
+.modelResults .dualScore{gap:15px;margin:18px 0}
+.fitVerdict{display:flex;flex-direction:column;gap:3px;align-items:baseline;line-height:1.2;color:#dfc5a0;border-block-start:1px solid #624535;padding-top:15px}
+.fitVerdict strong{font:610 20px/1.3 var(--ui)}
+.fitVerdict span{font:500 15px var(--ui);color:#eee0ce}
+.fitVerdict.win strong{color:#ace1c2}
+.fitVerdict.loss strong{color:#ffaa92}
+.modelResults .fitCaution,.classRecord{display:block;margin:5px 0 0;font:500 13px/1.3 var(--ui)}
+.modelResults .gm-foot{padding-block:12px}
+.campaign{background:linear-gradient(90deg,#190e0d60,#4026162e);padding:13px 14px}
+.campaign .chartTabs{width:100%;max-width:none;margin-bottom:9px;border-color:#775238}
+.campaign .chartTabs button{font-size:14px;flex:1 0 42%;padding:7px 3px}
+.campaign .chartTabs button:first-child{flex-basis:58%}
+.campaign .chartTabs button[aria-pressed=true]{background:linear-gradient(#462e1f,#332017);color:#ffe1a6;border-color:#ac804b}
+.parchment{
+ position:relative;isolation:isolate;margin:0 auto;width:100%;max-width:391px;
+ background:var(--patina),radial-gradient(ellipse at 24% 12%,#f6dda5ad,transparent 56%),radial-gradient(ellipse at 83% 102%,#95623344,transparent 53%),linear-gradient(137deg,#c99961,#ecd29b 55%,#ce9b61);
+ background-blend-mode:multiply,normal,normal,normal;
+ box-shadow:inset 0 0 3px 2px #48220e98,inset 0 0 23px #52250788,0 3px 12px #0009;
+ border:1px solid #9d7141;border-radius:2px;
+}
+.parchment:before{content:'';pointer-events:none;position:absolute;inset:0;opacity:.64;background:var(--abrasion) top center/auto 13px repeat-x,var(--patina) bottom left/177px 123px repeat;mix-blend-mode:multiply}
+.parchment:after{content:'';pointer-events:none;position:absolute;inset:0;background:var(--abrasion) top center/auto 13px repeat-x;transform:rotate(180deg);opacity:.47}
+.parchment svg.warMap{display:block;width:100%;margin:0;max-width:100%;stroke:none;fill:none;position:relative;overflow:hidden;touch-action:pan-y;cursor:crosshair}
+.warMap .outerRail,.warMap .innerRail,.warMap .cornerTool,.warMap .survey,.warMap .notch,.warMap .rim{stroke:#6e4124;stroke-width:.9;fill:none}
+.warMap .innerRail{stroke-width:.4}
+.warMap .cornerTool{stroke-width:1.5}
+.warMap .shade{fill:#643821}
+.warMap .lit{fill:#f7dda5;stroke:#74431e;stroke-width:.6}
+.warMap .heart,.warMap .finial{fill:#952f21;stroke:#5d2a16;stroke-width:.8}
+.warMap .south{fill:#42635b;opacity:.16}
+.warMap .north{fill:#b15a3c;opacity:.15}
+.warMap .graticule{stroke:#593a25;stroke-opacity:.31;stroke-dasharray:1.1 3;stroke-width:.7}
+.warMap .notch{stroke-width:.65}
+.warMap .survey{stroke-width:1}
+.warMap .goldRoad{stroke:#f7dba4;stroke-width:3}
+.warMap .accord{stroke:#5c371e;stroke-width:1.6;stroke-dasharray:5 3}
+.parchment .warMap text{stroke:none;fill:#3b2518;font:560 13px var(--ui)}
+.parchment .warMap .axisTitle{font:650 13.5px var(--ui);fill:#2e1b0e}
+.parchment .warMap .territory{font:italic 540 17px var(--story);fill:#603e2a;letter-spacing:.045em}
+.warMap .cast{fill:#331d18;opacity:.42}
+.warMap .pinEdge{fill:#f8db99;stroke:#4e2518;stroke-width:.95}
+.warMap .pinFace{fill:#852b20}
+.warMap .sparkle{fill:#fff5ca}
+.warMap .pinHalo{stroke:#3c2118;stroke-width:1.35;fill:none}
+.warMap .pike{stroke:#341d12;stroke-width:2}
+.warMap .pennant{fill:#932922;stroke:#4f2319;stroke-width:1}
+.warMap .blazon{fill:#ffda8c}
+.warMap .surveyPin:hover .pinFace{fill:#162c34}
+.mapLegend{display:flex;gap:7px;align-items:center;justify-content:center;color:#e0c9ac;font:500 13px/1.25 var(--ui);padding:9px 0}
+.mapLegend i{width:20px;flex:none;border-top:2px dashed #e1bd82}
+.pinStepper{display:flex;align-items:center;gap:5px}
+.stepPin{flex:none;cursor:pointer;font:500 24px/1 var(--ui);border-radius:2px;border:1px solid #846345;color:#ffe3a7;background:var(--iron);width:38px;height:39px;display:grid;place-items:center}
+.stepPin:hover{border-color:#f3cd86}
+.pinDetails{display:grid;grid-template-columns:.85fr 1fr 1fr;align-items:center;text-align:center;gap:5px;flex:1;min-width:0;font:500 12px/1.25 var(--ui);color:#d8c6b5;font-variant-numeric:tabular-nums}
+.pinDetails b{display:block;color:var(--sea);font:580 15px var(--ui);overflow-wrap:anywhere}
+.pinDetails .pinIndex{color:#e5c599;overflow-wrap:anywhere}
+@media(max-width:720px){
+ .gm.modelResults{width:min(490px,100%)}
+ .modelResults .gm-head{padding-block:12px}
+ .modelResults .gm-body{padding-block:10px}
+ .modelResults .assayPage{margin-top:9px}
+ .modelResults .measureReadout{padding:11px 5px 12px}
+ .modelResults .splitLine b{font-size:16px}
+ .modelResults .splitLine span{font-size:12.5px}
+ .modelResults .unitLabel{font-size:12.5px}
+ .modelResults .dualScore{gap:16px;margin:11px 0 10px}
+ .modelResults .measureScore{gap:2px}
+ .modelResults .testScore strong,.modelResults .baseScore strong{font-size:29px}
+ .modelResults .fitVerdict{flex-direction:row;flex-wrap:wrap;justify-content:space-between;gap:4px 7px;border:0;padding:0}
+ .fitVerdict strong{font:610 16px/1.32 var(--ui)}
+ .fitVerdict span{font-size:13px}
+ .campaign{padding:10px 0}
+ .campaign .chartTabs{margin-bottom:7px}
+ .campaign .chartTabs button{font-size:13px}
+ .mapLegend{font-size:12.5px}
+ .modelResults .gm-foot{padding-block:9px 11px}
+}
+@media(max-width:360px){
+ .modelResults .splitLine b{font-size:15px}
+ .modelResults .unitLabel,.modelResults .splitLine span{font-size:12px}
+ .modelResults .testScore strong,.modelResults .baseScore strong{font-size:25px}
+ .modelResults .measureReadout{padding:9px 3px}
+ .fitVerdict strong{font-size:15px}
+ .fitVerdict span{font-size:12px}
+ .modelResults .dualScore{gap:12px;margin-block:9px}
+ .parchment .warMap .ruler{font-size:14px}
+ .stepPin{width:34px}
+}
+.warMap .vine{fill:#57301a22;stroke:#63371c;stroke-width:.95}
+.warMap .south{fill:#305766;opacity:.19}
+.warMap .north{fill:#b95a3b;opacity:.19}
+.warMap .pinFace{fill:#741e17}
+.warMap .goldRoad{stroke:#ffdda1;stroke-width:3.7}
+@media(max-width:360px){
+ .metricTerm{display:none}
+ .modelResults .gm-body{padding-block:8px}
+}
+@media(max-width:360px) and (max-height:630px){
+ #inventory:has(.gearControl) .gearControl{row-gap:4px}
+ #inventory:has(.gearControl) #rows{gap:3px}
+ #inventory:has(.gearControl) .item{min-height:42px;max-height:43px;padding-block:2px}
+ #inventory:has(.gearControl) .item .inputArt{width:30px}
+ #inventory:has(.gearControl) .item .rowname b{font-size:12.5px;line-height:1.17}
+ #inventory:has(.gearControl) .item .reach{margin-top:1px;height:2px}
+ #inventory:has(.gearControl) .item .letter{font-size:10px;padding-block:0}
+ #inventory:has(.gearControl) .slotSide{gap:1px}
+}

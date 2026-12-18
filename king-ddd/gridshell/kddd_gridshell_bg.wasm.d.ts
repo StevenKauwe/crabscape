@@ -1,0 +1,35 @@
+/* tslint:disable */
+/* eslint-disable */
+export const memory: WebAssembly.Memory;
+export const __wbg_gridshell_free: (a: number, b: number) => void;
+export const gridshell_command: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+export const gridshell_commit_edit: (a: number) => number;
+export const gridshell_destroy: (a: number) => void;
+export const gridshell_export: (a: number, b: number, c: number) => [number, number, number, number];
+export const gridshell_layout: (a: number) => [number, number];
+export const gridshell_layout_gen: (a: number) => number;
+export const gridshell_new: () => number;
+export const gridshell_open: (a: number, b: number, c: number, d: number, e: number) => [number, number];
+export const gridshell_repaint_now: (a: number) => void;
+export const gridshell_scroll_by: (a: number, b: number, c: number) => void;
+export const gridshell_set_lane_height: (a: number, b: number) => void;
+export const gridshell_set_paper: (a: number, b: number) => void;
+export const gridshell_set_ribbon: (a: number, b: number) => void;
+export const gridshell_start: (a: number, b: any) => any;
+export const wasm_bindgen_6dbeb295dc4adc84___convert__closures_____invoke___js_sys_f4f550a8e72fe708___Function_fn_wasm_bindgen_6dbeb295dc4adc84___JsValue_____wasm_bindgen_6dbeb295dc4adc84___sys__Undefined___js_sys_f4f550a8e72fe708___Function_fn_wasm_bindgen_6dbeb295dc4adc84___JsValue_____wasm_bindgen_6dbeb295dc4adc84___sys__Undefined_______true_: (a: number, b: number, c: any, d: any) => void;
+export const wasm_bindgen_6dbeb295dc4adc84___convert__closures_____invoke___wasm_bindgen_6dbeb295dc4adc84___sys__JsNullable_wgpu_86c21c4353fa80af___backend__webgpu__webgpu_sys__gen_GpuAdapter__GpuAdapter___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_6dbeb295dc4adc84___JsError___true_: (a: number, b: number, c: any) => [number, number];
+export const wasm_bindgen_6dbeb295dc4adc84___convert__closures_____invoke___wasm_bindgen_6dbeb295dc4adc84___sys__JsNullable_wgpu_86c21c4353fa80af___backend__webgpu__webgpu_sys__gen_GpuAdapter__GpuAdapter___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_6dbeb295dc4adc84___JsError___true__18: (a: number, b: number, c: any) => [number, number];
+export const wasm_bindgen_6dbeb295dc4adc84___convert__closures_____invoke___wasm_bindgen_6dbeb295dc4adc84___sys__JsNullable_wgpu_86c21c4353fa80af___backend__webgpu__webgpu_sys__gen_GpuAdapter__GpuAdapter___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_6dbeb295dc4adc84___JsError___true__19: (a: number, b: number, c: any) => [number, number];
+export const wasm_bindgen_6dbeb295dc4adc84___convert__closures_____invoke___wasm_bindgen_6dbeb295dc4adc84___sys__JsNullable_wgpu_86c21c4353fa80af___backend__webgpu__webgpu_sys__gen_GpuAdapter__GpuAdapter___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_6dbeb295dc4adc84___JsError___true__20: (a: number, b: number, c: any) => [number, number];
+export const wasm_bindgen_6dbeb295dc4adc84___convert__closures_____invoke___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_6dbeb295dc4adc84___JsValue___true_: (a: number, b: number) => [number, number];
+export const wasm_bindgen_6dbeb295dc4adc84___convert__closures_____invoke___js_sys_f4f550a8e72fe708___Array______true_: (a: number, b: number, c: any) => void;
+export const wasm_bindgen_6dbeb295dc4adc84___convert__closures_____invoke___js_sys_f4f550a8e72fe708___Array______true__17: (a: number, b: number, c: any) => void;
+export const __wbindgen_malloc: (a: number, b: number) => number;
+export const __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
+export const __externref_table_alloc: () => number;
+export const __wbindgen_externrefs: WebAssembly.Table;
+export const __wbindgen_exn_store: (a: number) => void;
+export const __wbindgen_free: (a: number, b: number, c: number) => void;
+export const __wbindgen_destroy_closure: (a: number, b: number) => void;
+export const __externref_table_dealloc: (a: number) => void;
+export const __wbindgen_start: () => void;
