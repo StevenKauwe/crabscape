@@ -35,8 +35,13 @@ fn diagnostic_state(browser: &mut Chrome) -> Result<serde_json::Value> {
     })()"#;
     browser.eval(STATE)
 }
+const EVIDENCE_DIR: &str = "target/webtest/king";
+
 fn failure_evidence(browser: &mut Chrome) {
-    let directory = Path::new("target/webtest/king");
+    failure_evidence_at(browser, Path::new(EVIDENCE_DIR));
+}
+
+fn failure_evidence_at(browser: &mut Chrome, directory: &Path) {
     let _ = std::fs::create_dir_all(directory);
     // Capture the timed-out state before asking Chrome for a screenshot:
     // a software-rendered capture may itself take time or trigger a paint.
@@ -410,10 +415,24 @@ fn walk_to(browser: &mut Chrome, target: f64, seconds: u64) -> Result<()> {
     Ok(())
 }
 fn button(browser: &mut Chrome, name: &str) -> Result<()> {
+    button_with_evidence(
+        browser,
+        name,
+        Duration::from_secs(10),
+        Path::new(EVIDENCE_DIR),
+    )
+}
+
+fn button_with_evidence(
+    browser: &mut Chrome,
+    name: &str,
+    timeout: Duration,
+    directory: &Path,
+) -> Result<()> {
     // Opening/closing the book owns input immediately, but its new button
     // geometry is published by the following Egui frame. Wait for that actual
     // layout instead of treating a short sleep as proof it has been painted.
-    let until = Instant::now() + Duration::from_secs(10);
+    let until = Instant::now() + timeout;
     let mut candidate = None;
     let mut previous_frame = None;
     let mut stable_frames = 0;
@@ -443,10 +462,13 @@ fn button(browser: &mut Chrome, name: &str) -> Result<()> {
         if let Some(e) = browser.trouble() {
             return Err(e);
         }
-        if Instant::now() > until {
+        if Instant::now() >= until {
+            failure_evidence_at(browser, directory);
             return Err(format!(
-                "Button {name} unavailable; mode={:?}; {text}",
-                browser.attr("data-king-ddd")
+                "Button {name} unavailable; mode={:?}; crab={:?}; progress={:?}; {text}",
+                browser.attr("data-king-ddd"),
+                browser.attr("data-crab"),
+                browser.attr("data-royal-progress")
             ));
         }
         sleep(Duration::from_millis(50));
@@ -1128,6 +1150,55 @@ mod tests {
         assert_eq!(sample["controls"], "walk=-1");
         assert_eq!(sample["storage"], "reading=true");
         assert_eq!(sample["tick"], "123");
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires installed Chrome; no game build or network"]
+    fn missing_button_reports_progress_and_saves_evidence() -> Result<()> {
+        use base64::Engine as _;
+        let directory =
+            std::env::temp_dir().join(format!("crab-king-button-{}", std::process::id()));
+        // If a path with this PID already exists, don't let the browser's
+        // profile setup or test cleanup touch it.
+        std::fs::create_dir(&directory).map_err(|e| e.to_string())?;
+        let mut browser = Chrome::start_without_clipboard(
+            "king-missing-button-test",
+            &directory.join("profile"),
+            Options::default(),
+        )?;
+        let fixture = base64::engine::general_purpose::STANDARD.encode(
+            r#"<!doctype html><canvas id="crabscape" data-king-ddd="gallery"
+               data-king-ddd-buttons="{}" data-crab="455.0 5720.0 1"
+               data-royal-progress='{"pages":2}'></canvas><p id="message" hidden></p>"#,
+        );
+        browser.go(&format!("data:text/html;base64,{fixture}"))?;
+        let ready_by = Instant::now() + Duration::from_secs(3);
+        while browser.attr("data-king-ddd").as_deref() != Some("gallery") {
+            if Instant::now() >= ready_by {
+                return Err("The missing-button fixture did not load".into());
+            }
+            sleep(Duration::from_millis(20));
+        }
+        let artifacts = directory.join("evidence");
+        let error = button_with_evidence(&mut browser, "return-index", Duration::ZERO, &artifacts)
+            .expect_err("the requested activity button is absent");
+        assert!(error.contains("Button return-index unavailable"), "{error}");
+        assert!(error.contains("455.0 5720.0 1"), "{error}");
+        assert!(error.contains("pages"), "{error}");
+        for name in ["failure-state.json", "failure-after-shot.json"] {
+            let bytes = std::fs::read(artifacts.join(name)).map_err(|e| format!("{name}: {e}"))?;
+            let state: serde_json::Value =
+                serde_json::from_slice(&bytes).map_err(|e| format!("{name}: {e}"))?;
+            assert_eq!(state["king"], "gallery");
+            assert_eq!(state["crab"], "455.0 5720.0 1");
+            assert_eq!(state["progress"], r#"{"pages":2}"#);
+        }
+        let screenshot = std::fs::read(artifacts.join("failure.png"))
+            .map_err(|e| format!("failure.png: {e}"))?;
+        assert!(screenshot.starts_with(b"\x89PNG\r\n\x1a\n"));
+        drop(browser);
+        std::fs::remove_dir_all(directory).map_err(|e| e.to_string())?;
         Ok(())
     }
 
