@@ -37,6 +37,8 @@ struct State {
     salvage: Option<crate::salvage::Shellwash>,
     canyon: Option<crate::canyon_drift::run::CanyonRun>,
     other_crabs: Vec<(i32, i32, i32, i32)>,
+    #[serde(default)]
+    resource_heights: Option<Vec<f32>>,
 }
 
 #[derive(Serialize)]
@@ -54,6 +56,8 @@ struct StateRef<'a> {
     salvage: &'a Option<crate::salvage::Shellwash>,
     canyon: &'a Option<crate::canyon_drift::run::CanyonRun>,
     other_crabs: &'a [(i32, i32, i32, i32)],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    resource_heights: Option<Vec<f32>>,
 }
 
 impl Sim {
@@ -86,6 +90,7 @@ impl Sim {
         local.tick = self.tick;
         local.rng = self.rng.clone();
         local.shared = self.shared.clone();
+        local.placed_nodes.clone_from(&self.placed_nodes);
         local.next_enemy = self.next_enemy;
         local.crabs = self
             .crabs
@@ -297,6 +302,13 @@ impl Sim {
             salvage: &self.salvage,
             canyon: &self.canyon,
             other_crabs: &cells.other_crabs,
+            // An active-window offer omits distant edited terrain. Carry the
+            // host's stable slot heights rather than guessing from a crop.
+            resource_heights: self
+                .placed_nodes
+                .iter()
+                .any(|n| n.pos.y != n.authored_pos.y)
+                .then(|| self.placed_nodes.iter().map(|n| n.pos.y).collect()),
         };
         let metadata = serde_json::to_vec(&state).map_err(|_| CheckpointError::Invalid)?;
         if metadata.len() > MAX_META || metadata.len() + terrain.len() + 4 > MAX_RAW {
@@ -431,6 +443,18 @@ impl Sim {
         let mut enemy_ids = std::collections::BTreeSet::new();
         if state.enemies.iter().any(|e| !enemy_ids.insert(e.id)) {
             return Err(CheckpointError::Invalid);
+        }
+        if let Some(heights) = state.resource_heights {
+            if heights.len() != sim.placed_nodes.len()
+                || heights.iter().zip(&sim.placed_nodes).any(|(&y, n)| {
+                    !y.is_finite() || !(-132.0..=36.0).contains(&(y - n.authored_pos.y))
+                })
+            {
+                return Err(CheckpointError::Invalid);
+            }
+            for (node, y) in sim.placed_nodes.iter_mut().zip(heights) {
+                node.pos.y = y;
+            }
         }
         sim.tick = state.tick;
         sim.crabs = state.crabs;

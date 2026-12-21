@@ -262,6 +262,43 @@ impl<'a> Sampler<'a> {
 }
 
 impl World {
+    /// Find the closest supported water/ground transition within the local
+    /// neighborhood of an authored resource. This is not an x-only drop from
+    /// the sea surface: two distinct levels may share the same column.
+    pub(crate) fn resource_support(&self, level: &crate::Level, x: f32, foot: f32) -> Option<f32> {
+        let gx = (x / GAME_CELL).floor() as i32;
+        let seed = for_level(level);
+        let column = TerrainColumn::new(level, gx);
+        let cell = |gy: i32| {
+            if let Some(i) = self.index_at(gx - self.origin.0, gy - self.origin.1) {
+                return self.cells[i];
+            }
+            let side = TERRAIN_CHUNK_CELLS;
+            let key = (gx.div_euclid(side), gy.div_euclid(side));
+            let slot = (gy.rem_euclid(side) * side + gx.rem_euclid(side)) as usize;
+            self.sleeping
+                .get(&key)
+                .and_then(|page| page.cells[slot])
+                .map_or_else(
+                    || {
+                        seed.and_then(|seed| seed.at(gx, gy))
+                            .map_or_else(|| column.cell(gy), |baked| baked.cell)
+                    },
+                    |saved| saved.cell,
+                )
+        };
+        let start = ((foot - GAME_BOTTOM) / GAME_CELL).round() as i32;
+        // A local search avoids jumping to an unrelated shelf when the
+        // authored neighborhood does not contain a clear supported transition.
+        let surfaces = ((start - 32)..=(start + 8)).filter(|&row| {
+            (0..2).all(|dy| cell(row + dy) == Cell::Water)
+                && (1..=3).all(|dy| cell(row - dy) != Cell::Water)
+        });
+        surfaces
+            .min_by_key(|&row| ((row - start).abs(), row))
+            .map(|row| GAME_BOTTOM + row as f32 * GAME_CELL)
+    }
+
     /// Spawn footing also exists outside the active window. Stored cells win;
     /// only never-visited cells use the same initial history as streaming.
     pub(crate) fn spawn_surface(
@@ -324,6 +361,106 @@ impl World {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn resource_anchors_move_in_loaded_terrain_without_changing_slots() {
+        let level = crate::Level::test_level();
+        let mut sim = crate::Sim::new(crate::Tuning::default(), level.clone());
+        let authored = sim.placed_nodes().to_vec();
+        let mut terrain = World::from_level_settled(&level);
+        let i = authored.iter().position(|n| n.pos.x == 432.0).unwrap();
+        let x = authored[i].pos.x;
+        let foot = authored[i].pos.y - 6.0;
+        let row = ((foot - GAME_BOTTOM) / GAME_CELL).round() as i32;
+        let gx = (x / GAME_CELL).floor() as i32;
+        let set = |world: &mut World, row, value| {
+            let i = world
+                .index_at(gx - world.origin.0, row - world.origin.1)
+                .unwrap();
+            world.cells[i] = value;
+        };
+        for y in (row - 34)..=(row + 10) {
+            set(
+                &mut terrain,
+                y,
+                if y < row - 12 {
+                    Cell::Rock
+                } else {
+                    Cell::Water
+                },
+            );
+        }
+        sim.shared.nodes[i].charges = 0;
+        sim.shared.nodes[i].regrow = 17;
+        let states = sim.shared.nodes.clone();
+        assert!(sim.restore_cellular_terrain(terrain.clone(), 0));
+        let pos = sim.placed_nodes()[i].pos;
+        assert_eq!(pos.x, x);
+        assert_eq!(pos.y, GAME_BOTTOM + (row - 12) as f32 * GAME_CELL + 6.0);
+        assert_eq!(sim.shared.nodes, states);
+        assert_eq!(sim.placed_nodes().len(), authored.len());
+        assert!(
+            sim.placed_nodes()
+                .iter()
+                .zip(&authored)
+                .all(|(now, old)| now.kind == old.kind)
+        );
+
+        // Moving out of the opening archives the edited cells. Reopening that
+        // same terrain from a distant active window resolves the same anchor.
+        terrain.follow_player(&level, 15220.0, level.floor_height(15220.0));
+        assert!(!terrain.contains_world(x, foot));
+        let mut sleeping = crate::Sim::new(crate::Tuning::default(), level.clone());
+        assert!(sleeping.restore_cellular_terrain(terrain, 0));
+        assert_eq!(sleeping.placed_nodes()[i].pos, pos);
+
+        let mut unsupported = World::from_level_settled(&level);
+        for y in (row - 35)..=(row + 12) {
+            set(&mut unsupported, y, Cell::Water);
+        }
+        assert!(sim.restore_cellular_terrain(unsupported, 0));
+        assert_eq!(sim.placed_nodes()[i], authored[i]);
+        assert_eq!(sim.shared.nodes, states);
+
+        // A late join sees only the active window, not the archived shelf.
+        // The host's position must survive both a full and cropped checkpoint.
+        sleeping.shared.nodes[i] = states[i];
+        sleeping.add_crab(crate::world::PlayerId(0), crate::level::SPAWN);
+        let offered = sleeping.join_checkpoint().unwrap();
+        let guest = crate::Sim::from_session_checkpoint(&offered).unwrap();
+        assert_eq!(guest.placed_nodes(), sleeping.placed_nodes());
+        assert_eq!(guest.shared.nodes, sleeping.shared.nodes);
+        assert_eq!(guest.join_checkpoint().unwrap(), offered);
+    }
+
+    #[test]
+    fn settled_resource_anchors_preserve_stacked_sites() {
+        let level = crate::Level::test_level();
+        let mut sim = crate::Sim::new(crate::Tuning::default(), level);
+        let authored = sim.placed_nodes().to_vec();
+        sim.enable_underwater_cells();
+        for x in [2200.0, 11980.0] {
+            let pair: Vec<_> = authored
+                .iter()
+                .zip(sim.placed_nodes())
+                .filter(|(old, _)| old.pos.x == x)
+                .collect();
+            assert_eq!(pair.len(), 2);
+            let separation = |a: f32, b: f32| (a - b).abs();
+            let old = separation(pair[0].0.pos.y, pair[1].0.pos.y);
+            let new = separation(pair[0].1.pos.y, pair[1].1.pos.y);
+            assert!(
+                new >= old - 160.0,
+                "stacked sites merged at {x}: {old} -> {new}"
+            );
+        }
+        assert!(
+            authored
+                .iter()
+                .zip(sim.placed_nodes())
+                .any(|(old, new)| (old.pos.y - new.pos.y).abs() >= 4.0)
+        );
+    }
 
     #[test]
     fn probe_digest_matches_committed() {

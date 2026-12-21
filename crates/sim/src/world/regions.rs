@@ -415,6 +415,7 @@ impl Sim {
         let mut region = Sim::new(self.tuning.clone(), level);
         region.feel = self.feel;
         region.shared = self.shared.clone();
+        region.placed_nodes.clone_from(&self.placed_nodes);
         region.salvage = self.salvage.as_mut().and_then(|site| site.extract(owns));
         region.canyon = self.canyon.as_mut().and_then(|run| run.extract(owns));
         region.tick = self.tick;
@@ -806,6 +807,8 @@ mod tests {
         run.slots[0].phase = SlotPhase::Caught(body);
         run.catcher.contents = Some(0);
         let before = run.clone();
+        let resource_anchors = whole.placed_nodes.clone();
+        assert!(resource_anchors.iter().any(|n| n.pos != n.authored_pos));
         let mut store = TerrainStore::new(whole.level.cells.take().unwrap()).unwrap();
         let mut archive = EntityArchive::new(whole).unwrap();
         let left = CellRegion {
@@ -829,6 +832,9 @@ mod tests {
         assert_eq!(right_run.catcher.contents, Some(0));
         let restored = RegionKernel::from_checkpoint(&b.checkpoint().unwrap()).unwrap();
         assert_eq!(restored.sim.canyon, b.sim.canyon);
+        assert_eq!(a.sim.placed_nodes, resource_anchors);
+        assert_eq!(b.sim.placed_nodes, resource_anchors);
+        assert_eq!(restored.sim.placed_nodes, resource_anchors);
         let combined = archive
             .sim
             .combined_canyon_records(&[&a.sim, &b.sim])
