@@ -11,13 +11,13 @@ import tempfile
 from urllib.request import urlopen
 
 
-RELEASE = "king-ddd-brushwork-20261226-folio"
+RELEASE = "king-ddd-brushwork-20261228-cloister"
 ARCHIVE_URL = f"https://github.com/StevenKauwe/crabscape/releases/download/{RELEASE}/{RELEASE}.tar.gz"
-ARCHIVE_SIZE = 150811658
-ARCHIVE_SHA256 = "42f0a5eaa3e65c6957805f7b83cf656a3641031c265002213c6e0c8c633cbc14"
-TREE_SHA256 = "e9d04044da5fa41260c9f6f55327cb83a2a320b5e94a537ec5fc08a3881cce8c"
-FILE_COUNT = 254
-TREE_SIZE = 174573641
+ARCHIVE_SIZE = 151404975
+ARCHIVE_SHA256 = "920ae859e6fea5eb5344396599b2ba49ce57e7b1c9d5c46fa3c4e2388602c6c6"
+TREE_SHA256 = "97febff5fe733eab0bba5960da3fdd2c5aa3e8c602db50b6a5b859498232bc42"
+FILE_COUNT = 259
+TREE_SIZE = 175204380
 ROOT = "king-ddd"
 
 
